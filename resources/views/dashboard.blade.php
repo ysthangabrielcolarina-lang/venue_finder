@@ -1,57 +1,218 @@
+@php
+    $hour = now()->hour;
+    $greeting = $hour < 12 ? 'Good morning' : ($hour < 18 ? 'Good afternoon' : 'Good evening');
+    $firstName = \Illuminate\Support\Str::of($user->name)->before(' ');
+@endphp
+
 <x-app-layout>
-    <div class="max-w-5xl mx-auto px-4 py-8 space-y-6">
-        <div>
-            <h1 class="text-2xl font-semibold">Welcome, {{ $user->name }}</h1>
-            <p class="text-gray-600">You are logged in as <strong>{{ $user->roleLabel() }}</strong>.</p>
-        </div>
+    <div class="mx-auto max-w-6xl space-y-8 px-4 py-8">
 
-        {{-- CUSTOMER --}}
+        {{-- Welcome banner --}}
+        <section class="relative overflow-hidden rounded-2xl bg-gradient-to-br from-indigo-600 to-indigo-800 p-6 text-white shadow-lg sm:p-8">
+            <div class="absolute -right-10 -top-10 h-48 w-48 rounded-full bg-white/10" aria-hidden="true"></div>
+            <div class="absolute -bottom-16 right-24 h-40 w-40 rounded-full bg-white/5" aria-hidden="true"></div>
+
+            <div class="relative flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                    <span class="inline-flex items-center rounded-full bg-white/15 px-3 py-1 text-xs font-medium tracking-wide">
+                        {{ $user->roleLabel() }}
+                    </span>
+                    <h1 class="mt-3 text-2xl font-semibold tracking-tight sm:text-3xl">{{ $greeting }}, {{ $firstName }}</h1>
+                    <p class="mt-1 text-sm text-indigo-100">
+                        @if ($user->isCustomer())
+                            Find a venue in Calauan and keep track of your requests here.
+                        @elseif ($user->isOwner())
+                            Manage your venues and answer reservation requests.
+                        @else
+                            An overview of venues, reservations and users.
+                        @endif
+                    </p>
+                </div>
+
+                <div class="flex flex-wrap gap-3">
+                    @if ($user->isCustomer())
+                        <a href="{{ route('venues.index') }}"
+                           class="rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-indigo-700 shadow-sm transition hover:bg-indigo-50">
+                            Browse venues
+                        </a>
+                        <a href="{{ route('reservations.index') }}"
+                           class="rounded-xl border border-white/30 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-white/10">
+                            My reservations
+                        </a>
+                    @elseif ($user->isOwner())
+                        <a href="{{ route('venues.create') }}"
+                           class="rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-indigo-700 shadow-sm transition hover:bg-indigo-50">
+                            Add a venue
+                        </a>
+                        <a href="{{ route('reservations.index') }}"
+                           class="rounded-xl border border-white/30 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-white/10">
+                            View requests
+                        </a>
+                    @else
+                        <a href="{{ route('venues.index') }}"
+                           class="rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-indigo-700 shadow-sm transition hover:bg-indigo-50">
+                            All venues
+                        </a>
+                        <a href="{{ route('reservations.index') }}"
+                           class="rounded-xl border border-white/30 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-white/10">
+                            All reservations
+                        </a>
+                    @endif
+                </div>
+            </div>
+        </section>
+
+        {{-- Stat cards --}}
+        @php
+            $cards = [];
+
+            if ($user->isCustomer()) {
+                $cards = [
+                    ['label' => 'Pending requests', 'value' => $stats['pending'], 'href' => route('reservations.index'), 'tone' => 'amber', 'hint' => 'Waiting for the owner'],
+                    ['label' => 'Confirmed', 'value' => $stats['confirmed'], 'href' => route('reservations.index'), 'tone' => 'emerald', 'hint' => 'Your dates are secured'],
+                    ['label' => 'All my requests', 'value' => $stats['total'], 'href' => route('reservations.index'), 'tone' => 'indigo', 'hint' => 'Everything you have sent'],
+                ];
+            } elseif ($user->isOwner()) {
+                $cards = [
+                    ['label' => 'My venues', 'value' => $stats['venues'], 'href' => null, 'tone' => 'indigo', 'hint' => 'Listed under your account'],
+                    ['label' => 'Requests to review', 'value' => $stats['pending'], 'href' => route('reservations.index'), 'tone' => 'amber', 'hint' => $stats['pending'] > 0 ? 'Needs your answer' : 'You are all caught up'],
+                    ['label' => 'Confirmed bookings', 'value' => $stats['confirmed'], 'href' => route('reservations.index'), 'tone' => 'emerald', 'hint' => 'Dates already booked'],
+                ];
+            } elseif ($user->isAdmin()) {
+                $cards = [
+                    ['label' => 'Venues', 'value' => $stats['venues'], 'href' => route('venues.index'), 'tone' => 'indigo', 'hint' => 'Listed in Calauan'],
+                    ['label' => 'Pending reservations', 'value' => $stats['pending'], 'href' => route('reservations.index'), 'tone' => 'amber', 'hint' => $stats['pending'] > 0 ? 'Waiting for owners' : 'Nothing waiting'],
+                    ['label' => 'Users', 'value' => $stats['users'], 'href' => null, 'tone' => 'emerald', 'hint' => 'Registered accounts'],
+                ];
+            }
+
+            $tones = [
+                'indigo' => 'bg-indigo-50 text-indigo-600',
+                'amber' => 'bg-amber-50 text-amber-600',
+                'emerald' => 'bg-emerald-50 text-emerald-600',
+            ];
+        @endphp
+
+        <section class="grid gap-4 sm:grid-cols-3">
+            @foreach ($cards as $card)
+                @php
+                    $needsAttention = $card['tone'] === 'amber' && $card['value'] > 0 && ! $user->isCustomer();
+                    $tag = $card['href'] ? 'a' : 'div';
+                @endphp
+                <{{ $tag }} @if ($card['href']) href="{{ $card['href'] }}" @endif
+                    class="group rounded-2xl border bg-white p-5 shadow-sm transition
+                           {{ $needsAttention ? 'border-amber-300 ring-1 ring-amber-200' : 'border-gray-200' }}
+                           {{ $card['href'] ? 'hover:-translate-y-0.5 hover:shadow-md' : '' }}">
+                    <div class="flex items-center justify-between">
+                        <p class="text-sm font-medium text-gray-500">{{ $card['label'] }}</p>
+                        <span class="flex h-9 w-9 items-center justify-center rounded-xl {{ $tones[$card['tone']] }}">
+                            @if ($card['tone'] === 'amber')
+                                <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
+                            @elseif ($card['tone'] === 'emerald')
+                                <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M8 12.5l3 3 5-6" /></svg>
+                            @else
+                                <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V8l8-4 8 4v12" /><path d="M9 20v-6h6v6" /></svg>
+                            @endif
+                        </span>
+                    </div>
+                    <p class="mt-3 text-4xl font-semibold tracking-tight text-gray-900">{{ number_format($card['value']) }}</p>
+                    <p class="mt-1 flex items-center justify-between text-sm text-gray-500">
+                        <span>{{ $card['hint'] }}</span>
+                        @if ($card['href'])
+                            <span class="text-indigo-600 transition group-hover:translate-x-0.5" aria-hidden="true">&rarr;</span>
+                        @endif
+                    </p>
+                </{{ $tag }}>
+            @endforeach
+        </section>
+
+        {{-- Customer: how it works --}}
         @if ($user->isCustomer())
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <x-stat-card label="Pending requests" :value="$stats['pending']" :href="route('reservations.index')" />
-                <x-stat-card label="Confirmed" :value="$stats['confirmed']" :href="route('reservations.index')" />
-                <x-stat-card label="All my requests" :value="$stats['total']" :href="route('reservations.index')" />
-            </div>
+            <section class="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
+                <h2 class="text-lg font-semibold text-gray-900">How reserving works</h2>
+                <ol class="mt-5 grid gap-5 sm:grid-cols-3">
+                    <li class="flex gap-3">
+                        <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-indigo-50 text-sm font-semibold text-indigo-700">1</span>
+                        <div>
+                            <p class="text-sm font-medium text-gray-900">Pick a venue</p>
+                            <p class="mt-1 text-sm text-gray-500">Search by barangay, capacity and price.</p>
+                        </div>
+                    </li>
+                    <li class="flex gap-3">
+                        <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-indigo-50 text-sm font-semibold text-indigo-700">2</span>
+                        <div>
+                            <p class="text-sm font-medium text-gray-900">Send a request</p>
+                            <p class="mt-1 text-sm text-gray-500">Your dates are held for 24 hours.</p>
+                        </div>
+                    </li>
+                    <li class="flex gap-3">
+                        <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-indigo-50 text-sm font-semibold text-indigo-700">3</span>
+                        <div>
+                            <p class="text-sm font-medium text-gray-900">Wait for the owner</p>
+                            <p class="mt-1 text-sm text-gray-500">The owner confirms or declines it.</p>
+                        </div>
+                    </li>
+                </ol>
+            </section>
         @endif
 
-        {{-- OWNER --}}
+        {{-- Owner: my venues --}}
         @if ($user->isOwner())
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <x-stat-card label="My venues" :value="$stats['venues']" />
-                <x-stat-card label="Requests to review" :value="$stats['pending']" :href="route('reservations.index')" :highlight="$stats['pending'] > 0" />
-                <x-stat-card label="Confirmed bookings" :value="$stats['confirmed']" :href="route('reservations.index')" />
-            </div>
+            <section>
+                <div class="flex items-center justify-between">
+                    <h2 class="text-lg font-semibold text-gray-900">My venues</h2>
+                    <a href="{{ route('venues.create') }}" class="text-sm font-medium text-indigo-600 hover:text-indigo-700">+ Add a venue</a>
+                </div>
 
-            <div class="bg-white rounded shadow overflow-x-auto">
-                <h2 class="px-4 pt-4 font-semibold">My venues</h2>
-                <table class="min-w-full text-sm mt-2">
-                    <tbody>
-                        @forelse ($myVenues as $venue)
-                            <tr class="border-t">
-                                <td class="px-4 py-2">{{ $venue->name }}</td>
-                                <td class="px-4 py-2 text-gray-500">{{ $venue->barangay->name }}</td>
-                                <td class="px-4 py-2">
-                                    <div class="flex justify-end gap-2">
-                                        <x-btn :href="route('venues.show', $venue)" variant="secondary">View</x-btn>
-                                        <x-btn :href="route('venues.edit', $venue)">Edit</x-btn>
+                @forelse ($myVenues as $venue)
+                    @if ($loop->first)
+                        <ul class="mt-4 divide-y divide-gray-100 overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
+                    @endif
+                            <li class="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+                                <div class="flex items-center gap-4">
+                                    <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-lg font-semibold text-indigo-600">
+                                        {{ strtoupper(substr($venue->name, 0, 1)) }}
+                                    </span>
+                                    <div>
+                                        <p class="font-medium text-gray-900">{{ $venue->name }}</p>
+                                        <p class="text-sm text-gray-500">{{ $venue->barangay->name }}, Calauan</p>
                                     </div>
-                                </td>
-                            </tr>
-                        @empty
-                            <tr><td class="px-4 py-4 text-gray-500">You have no venues yet.</td></tr>
-                        @endforelse
-                    </tbody>
-                </table>
-            </div>
+                                </div>
+                                <div class="flex gap-2">
+                                    <x-btn :href="route('venues.show', $venue)" variant="secondary">View</x-btn>
+                                    <x-btn :href="route('venues.edit', $venue)">Edit</x-btn>
+                                </div>
+                            </li>
+                    @if ($loop->last)
+                        </ul>
+                    @endif
+                @empty
+                    <div class="mt-4 rounded-2xl border border-dashed border-gray-300 bg-white p-10 text-center">
+                        <p class="font-medium text-gray-900">You have no venues yet</p>
+                        <p class="mt-1 text-sm text-gray-500">Add your first venue so customers can find and reserve it.</p>
+                        <a href="{{ route('venues.create') }}"
+                           class="mt-4 inline-flex rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-700">
+                            Add a venue
+                        </a>
+                    </div>
+                @endforelse
+            </section>
         @endif
 
-        {{-- ADMIN --}}
+        {{-- Admin: quick links --}}
         @if ($user->isAdmin())
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <x-stat-card label="Venues" :value="$stats['venues']" :href="route('venues.index')" />
-                <x-stat-card label="Pending reservations" :value="$stats['pending']" :href="route('reservations.index')" :highlight="$stats['pending'] > 0" />
-                <x-stat-card label="Users" :value="$stats['users']" />
-            </div>
+            <section class="grid gap-4 sm:grid-cols-2">
+                <a href="{{ route('venues.index') }}" class="group rounded-2xl border border-gray-200 bg-white p-6 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
+                    <p class="font-semibold text-gray-900">Review venues</p>
+                    <p class="mt-1 text-sm text-gray-500">Open the list of every venue in the system.</p>
+                    <span class="mt-3 inline-block text-sm font-medium text-indigo-600">Open &rarr;</span>
+                </a>
+                <a href="{{ route('reservations.index') }}" class="group rounded-2xl border border-gray-200 bg-white p-6 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
+                    <p class="font-semibold text-gray-900">Review reservations</p>
+                    <p class="mt-1 text-sm text-gray-500">See every request, from every customer.</p>
+                    <span class="mt-3 inline-block text-sm font-medium text-indigo-600">Open &rarr;</span>
+                </a>
+            </section>
         @endif
     </div>
 </x-app-layout>
