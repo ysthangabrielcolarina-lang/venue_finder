@@ -67,11 +67,8 @@
             $cards = [];
 
             if ($user->isCustomer()) {
-                $cards = [
-                    ['label' => 'Pending requests', 'value' => $stats['pending'], 'href' => route('reservations.index'), 'tone' => 'amber', 'hint' => 'Waiting for the owner'],
-                    ['label' => 'Confirmed', 'value' => $stats['confirmed'], 'href' => route('reservations.index'), 'tone' => 'emerald', 'hint' => 'Your dates are secured'],
-                    ['label' => 'All my requests', 'value' => $stats['total'], 'href' => route('reservations.index'), 'tone' => 'indigo', 'hint' => 'Everything you have sent'],
-                ];
+                // Customers see their reservation details and status in the My reservations section.
+                $cards = [];
             } elseif ($user->isOwner()) {
                 $cards = [
                     ['label' => 'My venues', 'value' => $stats['venues'], 'href' => null, 'tone' => 'indigo', 'hint' => 'Listed under your account'],
@@ -93,6 +90,7 @@
             ];
         @endphp
 
+        @if (count($cards))
         <section class="grid gap-4 sm:grid-cols-3">
             @foreach ($cards as $card)
                 @php
@@ -125,34 +123,46 @@
                 </{{ $tag }}>
             @endforeach
         </section>
+        @endif
 
-        {{-- Customer: how it works --}}
+        {{-- Customer: how reserving works --}}
         @if ($user->isCustomer())
-            <section class="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
-                <h2 class="text-lg font-semibold text-gray-900">How reserving works</h2>
-                <ol class="mt-5 grid gap-5 sm:grid-cols-3">
-                    <li class="flex gap-3">
-                        <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-indigo-50 text-sm font-semibold text-indigo-700">1</span>
-                        <div>
-                            <p class="text-sm font-medium text-gray-900">Pick a venue</p>
-                            <p class="mt-1 text-sm text-gray-500">Search by barangay, capacity and price.</p>
-                        </div>
-                    </li>
-                    <li class="flex gap-3">
-                        <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-indigo-50 text-sm font-semibold text-indigo-700">2</span>
-                        <div>
-                            <p class="text-sm font-medium text-gray-900">Send a request</p>
-                            <p class="mt-1 text-sm text-gray-500">Your dates are held for 24 hours.</p>
-                        </div>
-                    </li>
-                    <li class="flex gap-3">
-                        <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-indigo-50 text-sm font-semibold text-indigo-700">3</span>
-                        <div>
-                            <p class="text-sm font-medium text-gray-900">Wait for the owner</p>
-                            <p class="mt-1 text-sm text-gray-500">The owner confirms or declines it.</p>
-                        </div>
-                    </li>
-                </ol>
+            <section class="grid gap-6 lg:grid-cols-3">
+                <div class="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm lg:col-span-2">
+                    <h2 class="text-lg font-semibold text-gray-900">How reserving works</h2>
+                    <ol class="mt-5 grid gap-5 sm:grid-cols-3">
+                        <li class="flex gap-3">
+                            <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-indigo-50 text-sm font-semibold text-indigo-700">1</span>
+                            <div>
+                                <p class="text-sm font-medium text-gray-900">Pick a venue</p>
+                                <p class="mt-1 text-sm text-gray-500">Search by barangay, capacity and price.</p>
+                            </div>
+                        </li>
+                        <li class="flex gap-3">
+                            <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-indigo-50 text-sm font-semibold text-indigo-700">2</span>
+                            <div>
+                                <p class="text-sm font-medium text-gray-900">Send a request</p>
+                                <p class="mt-1 text-sm text-gray-500">Your dates are held for 24 hours.</p>
+                            </div>
+                        </li>
+                        <li class="flex gap-3">
+                            <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-indigo-50 text-sm font-semibold text-indigo-700">3</span>
+                            <div>
+                                <p class="text-sm font-medium text-gray-900">Wait for the owner</p>
+                                <p class="mt-1 text-sm text-gray-500">The owner confirms or declines it.</p>
+                            </div>
+                        </li>
+                    </ol>
+                </div>
+
+                <a href="{{ route('reservations.index') }}"
+                   class="group flex flex-col justify-between rounded-2xl border border-gray-200 bg-white p-6 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
+                    <div>
+                        <h2 class="text-lg font-semibold text-gray-900">My reservations</h2>
+                        <p class="mt-2 text-sm text-gray-500">See the status and details of every request you sent.</p>
+                    </div>
+                    <span class="mt-4 text-sm font-medium text-indigo-600">Open my reservations &rarr;</span>
+                </a>
             </section>
         @endif
 

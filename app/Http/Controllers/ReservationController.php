@@ -21,16 +21,39 @@ class ReservationController extends Controller
         Reservation::expireStale();
 
         $user = $request->user();
-        $query = Reservation::with(['venue', 'user'])->latest();
+
+        // The reservations this person is allowed to see.
+        $base = Reservation::query();
 
         if ($user->role === 'customer') {
-            $query->where('user_id', $user->id);
+            $base->where('user_id', $user->id);
         } elseif ($user->role === 'owner') {
-            $query->whereIn('venue_id', $user->venues()->pluck('venues.id'));
+            $base->whereIn('venue_id', $user->venues()->pluck('venues.id'));
         }
 
+        // How many reservations there are for each status (used by the filter tabs).
+        $counts = (clone $base)
+            ->selectRaw('status, count(*) as total')
+            ->groupBy('status')
+            ->pluck('total', 'status');
+
+        // Optional filter from the address, for example ?status=pending. Unknown values are ignored.
+        $status = $request->string('status')->toString();
+        if (! in_array($status, ['pending', 'confirmed', 'rejected', 'cancelled', 'expired'], true)) {
+            $status = '';
+        }
+
+        $reservations = (clone $base)
+            ->with(['venue', 'user'])
+            ->when($status !== '', fn ($query) => $query->where('status', $status))
+            ->latest()
+            ->paginate(10)
+            ->withQueryString();
+
         return view('reservations.index', [
-            'reservations' => $query->paginate(10),
+            'reservations' => $reservations,
+            'counts' => $counts,
+            'status' => $status,
             'title' => match ($user->role) {
                 'owner' => 'Reservation requests',
                 'admin' => 'All reservations',
