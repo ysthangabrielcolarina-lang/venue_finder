@@ -1,3 +1,4 @@
+{{-- resources/views/dashboard.blade.php --}}
 @php
     $hour = now()->hour;
     $greeting = $hour < 12 ? 'Good morning' : ($hour < 18 ? 'Good afternoon' : 'Good evening');
@@ -8,17 +9,17 @@
     <div class="mx-auto max-w-6xl space-y-8 px-4 py-8">
 
         {{-- Welcome banner --}}
-        <section class="relative overflow-hidden rounded-2xl bg-gradient-to-br from-indigo-600 to-indigo-800 p-6 text-white shadow-lg sm:p-8">
+        <section class="relative overflow-hidden rounded-2xl bg-indigo-600 bg-gradient-to-br from-indigo-600 to-indigo-800 p-6 text-white shadow-lg sm:p-8">
             <div class="absolute -right-10 -top-10 h-48 w-48 rounded-full bg-white/10" aria-hidden="true"></div>
             <div class="absolute -bottom-16 right-24 h-40 w-40 rounded-full bg-white/5" aria-hidden="true"></div>
 
             <div class="relative flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
                 <div>
-                    <span class="inline-flex items-center rounded-full bg-white/15 px-3 py-1 text-xs font-medium tracking-wide">
+                    <span class="inline-flex items-center rounded-full bg-white px-3 py-1 text-xs font-semibold tracking-wide text-indigo-700">
                         {{ $user->roleLabel() }}
                     </span>
-                    <h1 class="mt-3 text-2xl font-semibold tracking-tight sm:text-3xl">{{ $greeting }}, {{ $firstName }}</h1>
-                    <p class="mt-1 text-sm text-indigo-100">
+                    <h1 class="mt-3 text-2xl font-bold tracking-tight text-white sm:text-3xl">{{ $greeting }}, {{ $firstName }}</h1>
+                    <p class="mt-2 text-base text-indigo-50">
                         @if ($user->isCustomer())
                             Find a venue in Calauan and keep track of your requests here.
                         @elseif ($user->isOwner())
@@ -36,7 +37,7 @@
                             Browse venues
                         </a>
                         <a href="{{ route('reservations.index') }}"
-                           class="rounded-xl border border-white/30 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-white/10">
+                           class="rounded-xl border-2 border-white px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-white hover:text-indigo-700">
                             My reservations
                         </a>
                     @elseif ($user->isOwner())
@@ -45,7 +46,7 @@
                             Add a venue
                         </a>
                         <a href="{{ route('reservations.index') }}"
-                           class="rounded-xl border border-white/30 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-white/10">
+                           class="rounded-xl border-2 border-white px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-white hover:text-indigo-700">
                             View requests
                         </a>
                     @else
@@ -54,7 +55,7 @@
                             All venues
                         </a>
                         <a href="{{ route('reservations.index') }}"
-                           class="rounded-xl border border-white/30 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-white/10">
+                           class="rounded-xl border-2 border-white px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-white hover:text-indigo-700">
                             All reservations
                         </a>
                     @endif
@@ -72,13 +73,13 @@
             } elseif ($user->isOwner()) {
                 $cards = [
                     ['label' => 'My venues', 'value' => $stats['venues'], 'href' => null, 'tone' => 'indigo', 'hint' => 'Listed under your account'],
-                    ['label' => 'Requests to review', 'value' => $stats['pending'], 'href' => route('reservations.index'), 'tone' => 'amber', 'hint' => $stats['pending'] > 0 ? 'Needs your answer' : 'You are all caught up'],
-                    ['label' => 'Confirmed bookings', 'value' => $stats['confirmed'], 'href' => route('reservations.index'), 'tone' => 'emerald', 'hint' => 'Dates already booked'],
+                    ['label' => 'Requests to review', 'value' => $stats['pending'], 'href' => route('reservations.index', ['status' => 'pending']), 'tone' => 'amber', 'hint' => $stats['pending'] > 0 ? 'Needs your answer' : 'You are all caught up'],
+                    ['label' => 'Confirmed bookings', 'value' => $stats['confirmed'], 'href' => route('reservations.index', ['status' => 'confirmed']), 'tone' => 'emerald', 'hint' => 'Dates already booked'],
                 ];
             } elseif ($user->isAdmin()) {
                 $cards = [
                     ['label' => 'Venues', 'value' => $stats['venues'], 'href' => route('venues.index'), 'tone' => 'indigo', 'hint' => 'Listed in Calauan'],
-                    ['label' => 'Pending reservations', 'value' => $stats['pending'], 'href' => route('reservations.index'), 'tone' => 'amber', 'hint' => $stats['pending'] > 0 ? 'Waiting for owners' : 'Nothing waiting'],
+                    ['label' => 'Pending reservations', 'value' => $stats['pending'], 'href' => route('reservations.index', ['status' => 'pending']), 'tone' => 'amber', 'hint' => $stats['pending'] > 0 ? 'Waiting for owners' : 'Nothing waiting'],
                     ['label' => 'Users', 'value' => $stats['users'], 'href' => null, 'tone' => 'emerald', 'hint' => 'Registered accounts'],
                 ];
             }
@@ -131,22 +132,22 @@
                 <div class="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm lg:col-span-2">
                     <h2 class="text-lg font-semibold text-gray-900">How reserving works</h2>
                     <ol class="mt-5 grid gap-5 sm:grid-cols-3">
-                        <li class="flex gap-3">
-                            <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-indigo-50 text-sm font-semibold text-indigo-700">1</span>
+                        <li class="flex items-start gap-3">
+                            <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-indigo-600 text-sm font-bold text-white shadow-sm ring-4 ring-indigo-100">1</span>
                             <div>
                                 <p class="text-sm font-medium text-gray-900">Pick a venue</p>
                                 <p class="mt-1 text-sm text-gray-500">Search by barangay, capacity and price.</p>
                             </div>
                         </li>
-                        <li class="flex gap-3">
-                            <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-indigo-50 text-sm font-semibold text-indigo-700">2</span>
+                        <li class="flex items-start gap-3">
+                            <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-indigo-600 text-sm font-bold text-white shadow-sm ring-4 ring-indigo-100">2</span>
                             <div>
                                 <p class="text-sm font-medium text-gray-900">Send a request</p>
                                 <p class="mt-1 text-sm text-gray-500">Your dates are held for 24 hours.</p>
                             </div>
                         </li>
-                        <li class="flex gap-3">
-                            <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-indigo-50 text-sm font-semibold text-indigo-700">3</span>
+                        <li class="flex items-start gap-3">
+                            <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-indigo-600 text-sm font-bold text-white shadow-sm ring-4 ring-indigo-100">3</span>
                             <div>
                                 <p class="text-sm font-medium text-gray-900">Wait for the owner</p>
                                 <p class="mt-1 text-sm text-gray-500">The owner confirms or declines it.</p>

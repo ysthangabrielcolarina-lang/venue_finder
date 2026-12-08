@@ -1,3 +1,4 @@
+{{-- resources/views/venues/show.blade.php --}}
 @php
     $user = auth()->user();
     $role = $user?->role;
@@ -23,7 +24,7 @@
 @endphp
 
 <x-layouts.public :title="$venue->name">
-    <div class="pb-24 lg:pb-0">
+    <div>
 
         {{-- Breadcrumb --}}
         <nav class="flex items-center gap-2 text-sm text-gray-500" aria-label="Breadcrumb">
@@ -33,13 +34,6 @@
             <span aria-hidden="true">/</span>
             <span class="truncate text-gray-900">{{ $venue->name }}</span>
         </nav>
-
-        {{-- Status message (remove this block if your layout already shows it) --}}
-        @if (session('status'))
-            <div class="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
-                {{ session('status') }}
-            </div>
-        @endif
 
         <div class="mt-6 grid gap-8 lg:grid-cols-3">
 
@@ -126,22 +120,22 @@
                 <section class="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
                     <h2 class="text-lg font-semibold text-gray-900">How reserving works</h2>
                     <ol class="mt-5 grid gap-5 sm:grid-cols-3">
-                        <li class="flex gap-3">
-                            <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-indigo-50 text-sm font-semibold text-indigo-700">1</span>
+                        <li class="flex items-start gap-3">
+                            <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-indigo-600 text-sm font-bold text-white shadow-sm ring-4 ring-indigo-100">1</span>
                             <div>
                                 <p class="text-sm font-medium text-gray-900">Send a request</p>
                                 <p class="mt-1 text-sm text-gray-500">Choose your dates and number of guests.</p>
                             </div>
                         </li>
-                        <li class="flex gap-3">
-                            <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-indigo-50 text-sm font-semibold text-indigo-700">2</span>
+                        <li class="flex items-start gap-3">
+                            <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-indigo-600 text-sm font-bold text-white shadow-sm ring-4 ring-indigo-100">2</span>
                             <div>
                                 <p class="text-sm font-medium text-gray-900">Your dates are held</p>
                                 <p class="mt-1 text-sm text-gray-500">The hold lasts 24 hours while the owner reviews.</p>
                             </div>
                         </li>
-                        <li class="flex gap-3">
-                            <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-indigo-50 text-sm font-semibold text-indigo-700">3</span>
+                        <li class="flex items-start gap-3">
+                            <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-indigo-600 text-sm font-bold text-white shadow-sm ring-4 ring-indigo-100">3</span>
                             <div>
                                 <p class="text-sm font-medium text-gray-900">Owner decides</p>
                                 <p class="mt-1 text-sm text-gray-500">The owner confirms or declines your request.</p>
@@ -232,17 +226,4 @@
         </div>
     </div>
 
-    {{-- Mobile bottom bar --}}
-    @if ($ctaHref)
-        <div class="fixed inset-x-0 bottom-0 z-30 flex items-center justify-between gap-4 border-t border-gray-200 bg-white px-4 py-3 shadow-lg lg:hidden">
-            <div>
-                <p class="text-xs text-gray-500">From</p>
-                <p class="text-lg font-semibold text-gray-900">₱{{ number_format($venue->base_price) }}</p>
-            </div>
-            <a href="{{ $ctaHref }}"
-               class="rounded-xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-indigo-700">
-                {{ $ctaLabel }}
-            </a>
-        </div>
-    @endif
 </x-layouts.public>

@@ -70,6 +70,11 @@ class NavigationComposer
         }
 
         if ($user->isCustomer()) {
+            // A venue's own page already has a reserve button in its booking card.
+            if (request()->routeIs('venues.show')) {
+                return null;
+            }
+
             return ['label' => 'Reserve a venue', 'url' => route('venues.index')];
         }
 

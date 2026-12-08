@@ -1,59 +1,294 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Calauan Venue Finder
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+A web system for finding and reserving event venues in Calauan, Laguna. Customers search for venues and send reservation requests. Venue owners confirm or reject them. An admin oversees the system.
 
-## About Laravel
+This is the capstone project of the group **colarina-delantar-mercado** (PUP Calauan campus):
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+- Ysthan Gabriel E. Colarina
+- Jim Dandy G. Delantar
+- Marchel Timothy S. Mercado
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+Full title: *A Web-Based Event Venue Finder with Match Ranking, Cost Estimation, and Group Travel Time Analysis (Calauan, Laguna)*.
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+---
 
-## Learning Laravel
+## 1. What the system does today
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework. You can also check out [Laravel Learn](https://laravel.com/learn), where you will be guided through building a modern Laravel application.
+**Built and working**
 
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+- Venue list with search (name or text), barangay, number of guests and maximum price filters, and sorting by name, price or capacity. 9 venues per page.
+- Venue detail page with price, capacity, down payment and amenities.
+- Reservation flow for customers: start date, end date, number of guests and a payment receipt upload (required only when the venue asks for a down payment).
+- A pending request holds the dates for 24 hours. The owner or admin confirms or rejects it. The customer can edit a pending request, cancel it or delete it.
+- Three roles with different pages: customer, owner and admin.
+- Owners add, edit and delete their own venues, and choose amenities with checkboxes.
+- Protection against double booking (see section 7).
+- A dashboard for each role and a reservations page grouped by status.
 
-## Laravel Sponsors
+**Not built yet** (these are part of the project title, but no page uses them)
 
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the [Laravel Partners program](https://partners.laravel.com).
+- Match ranking as a scoring feature (only filters and sorting exist).
+- A cost estimation page.
+- A group travel time page. The `travel_times` table and the `TravelTime` model exist, but nothing uses them yet.
+- Venue comparison.
+- A user management page for the admin.
+- Reservations by time of day. Reservations are date-only for now.
 
-### Premium Partners
+---
 
-- **[Vehikl](https://vehikl.com)**
-- **[Tighten Co.](https://tighten.co)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Curotec](https://www.curotec.com/services/technologies/laravel)**
-- **[DevSquad](https://devsquad.com/hire-laravel-developers)**
-- **[Redberry](https://redberry.international/laravel-development)**
-- **[Active Logic](https://activelogic.com)**
+## 2. Technology
 
-## Contributing
+- PHP 8.2 and Laravel 12, with Blade views
+- Laravel Breeze for login and registration
+- PostgreSQL 17 (managed with pgAdmin)
+- Tailwind CSS and Vite
+- PHPUnit for tests
+- Windows with XAMPP for local development
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+---
 
-## Code of Conduct
+## 3. Roles
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+- **customer** searches venues and sends, edits, cancels and deletes their own reservation requests.
+- **owner** manages the venues they own and confirms or rejects requests for those venues.
+- **admin** can see everything and can confirm or reject any request.
 
-## Security Vulnerabilities
+The role is stored in `users.role`. The database itself refuses any other value (`chk_users_role`).
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+---
 
-## License
+## 4. How to run it on your computer
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+You need PHP 8.2, Composer, Node.js, PostgreSQL 17 and Git.
+
+1. **Get the code**
+   ```
+   git clone https://github.com/ysthangabrielcolarina-lang/venue_finder.git
+   cd venue_finder
+   ```
+2. **Install the packages**
+   ```
+   composer install
+   npm install
+   ```
+3. **Create the settings file.** Copy `.env.example` to `.env`, then create the app key:
+   ```
+   copy .env.example .env
+   php artisan key:generate
+   ```
+4. **Create the database and the two database roles** in pgAdmin or `psql`, as the `postgres` user:
+   - Create an empty database named `venue_finder`.
+   - Run `database/sql/create-roles.sql`. It creates `venue_app` and `venue_readonly`. Replace the example passwords first.
+5. **Fill in `.env`.** Set `DB_PASSWORD` to the `venue_app` password, and `DB_ADMIN_PASSWORD` to the `postgres` password.
+6. **Build the tables and sample data**
+   ```
+   php artisan migrate:fresh --seed --database=pgsql_admin
+   ```
+   This deletes everything in the database and rebuilds it. It runs as `postgres` because the limited `venue_app` role is not allowed to create tables.
+7. **Start the site.** Use two terminals:
+   ```
+   npm run dev
+   ```
+   ```
+   php artisan serve
+   ```
+8. Open `http://127.0.0.1:8000`.
+
+After you edit a Blade file, run `php artisan view:clear`.
+
+### Sample accounts
+
+The password for every account is `password`.
+
+- Admin: `admin@example.com`
+- Owner: `owner@example.com`
+- Second owner: `owner2@example.com`
+- Customer: `customer@example.com`
+
+---
+
+## 5. Project structure
+
+- `app/Http/Controllers` holds `VenueController`, `ReservationController`, `DashboardController`, `OwnerAreaController`, `AdminAreaController` and `ProfileController`, plus the Breeze login controllers.
+- `app/Http/Middleware/EnsureRole.php` is the `role` middleware. `role:owner,admin` lets either role in and returns 403 for everyone else.
+- `app/Http/Requests` holds the validation rules: `VenueRequest`, `StoreReservationRequest` and `UpdateReservationRequest`.
+- `app/Models` holds `User`, `Venue`, `Reservation`, `Barangay`, `Amenity` and `TravelTime`.
+- `app/Policies` holds `VenuePolicy` and `ReservationPolicy`. They decide who may view, update, cancel, delete or manage a record.
+- `app/View/Composers/NavigationComposer.php` prepares the menu data, so the Blade file only displays it.
+- `resources/views` holds the Blade pages.
+- `routes/web.php` holds the routes. `routes/auth.php` holds the Breeze routes.
+- `database/migrations` holds the table definitions, the constraints, the overlap trigger and the row-level security policies.
+- `database/sql` holds `create-roles.sql` and `roles.sql`.
+- `scripts` holds `backup.bat` and `restore.bat`.
+
+### How one request flows (reserving a venue)
+
+1. The customer submits the form to `POST /venues/{venue}/reservations`.
+2. **Route.** `routes/web.php` sends it through the `auth` and `role:customer` middleware. Anyone else is turned away.
+3. **Validation.** `StoreReservationRequest` checks the dates, the guest count against the venue capacity, and the receipt file. Invalid input goes back to the form with messages.
+4. **Controller.** `ReservationController@store` runs inside a database transaction. It locks the venue row, then asks the model whether the dates are free.
+5. **Model.** `Reservation::datesTaken()` asks the database. The model fills only the allowed fields (`$fillable`). The controller sets `status`, `user_id`, `venue_id` and `expires_at` itself.
+6. **View.** The customer is sent to the reservation page, which is a Blade view that displays the saved data.
+
+---
+
+## 6. Database
+
+PostgreSQL, database name `venue_finder`. There are 8 project tables.
+
+```mermaid
+erDiagram
+    USERS ||--o{ RESERVATIONS : "makes"
+    VENUES ||--o{ RESERVATIONS : "receives"
+    USERS ||--o{ VENUE_USER : "owns"
+    VENUES ||--o{ VENUE_USER : "owned by"
+    VENUES ||--o{ AMENITY_VENUE : "offers"
+    AMENITIES ||--o{ AMENITY_VENUE : "listed in"
+    BARANGAYS ||--o{ VENUES : "located in"
+    BARANGAYS ||--o{ TRAVEL_TIMES : "starts from"
+    VENUES ||--o{ TRAVEL_TIMES : "ends at"
+
+    USERS {
+        bigint id PK
+        string name
+        string email UK
+        string password
+        string role "CHECK customer, owner, admin"
+        boolean is_approved
+    }
+    BARANGAYS {
+        bigint id PK
+        string name UK
+        decimal latitude
+        decimal longitude
+    }
+    VENUES {
+        bigint id PK
+        bigint barangay_id FK
+        string name
+        string address
+        int capacity
+        decimal base_price
+        decimal down_payment
+        string gcash_number
+    }
+    AMENITIES {
+        bigint id PK
+        string name UK
+    }
+    VENUE_USER {
+        bigint venue_id PK, FK
+        bigint user_id PK, FK
+    }
+    AMENITY_VENUE {
+        bigint venue_id PK, FK
+        bigint amenity_id PK, FK
+    }
+    RESERVATIONS {
+        bigint id PK
+        bigint venue_id FK
+        bigint user_id FK
+        date start_date
+        date end_date "CHECK end >= start"
+        int guest_count
+        string status "CHECK pending, confirmed, rejected, cancelled, expired"
+        timestamp expires_at
+        string receipt_path
+    }
+    TRAVEL_TIMES {
+        bigint id PK
+        bigint barangay_id FK
+        bigint venue_id FK
+        smallint minutes
+    }
+```
+
+### Constraints and indexes
+
+- `chk_reservation_status` allows only pending, confirmed, rejected, cancelled and expired.
+- `chk_reservation_dates` requires `end_date >= start_date`.
+- `chk_users_role` allows only customer, owner and admin.
+- A composite index on `reservations(venue_id, start_date, end_date)` speeds up the date clash check.
+- Foreign keys use `ON DELETE` rules. A barangay cannot be deleted while venues use it. Deleting a venue removes its reservations, owner links and amenity links.
+- `venue_user` and `amenity_venue` are join tables. A venue can have many owners and many amenities, and an owner can own many venues.
+
+### Database roles and privileges
+
+- `postgres` is the administrator. It is used only to run migrations and seeders (the `pgsql_admin` connection).
+- `venue_app` is the account the website uses (the `pgsql` connection). It can read and write data but cannot create or drop tables.
+- `venue_readonly` can only read venues, amenities and barangays. It cannot see users or reservations.
+
+The grants are in `database/sql/roles.sql` and are applied by `RolesSeeder`.
+
+### Row-level security (RLS)
+
+RLS is on the `reservations` table, with four policies:
+
+- **select** and **update**: a row is visible and changeable if it is the user's own reservation, or the user is an admin, or the reservation is for a venue the user owns.
+- **insert**: a user can only create a reservation for themselves.
+- **delete**: only the customer who made it, or an admin.
+
+The database must know who is logged in. When Laravel authenticates a user, `AppServiceProvider` runs `set_config('app.user_id', ...)`. The helper functions `app_user_id()` and `app_user_role()` read it for the policies.
+
+---
+
+## 7. Protection against double booking
+
+Two reservations cannot take the same dates. There are three layers, so a mistake in one still cannot create a clash.
+
+1. **Laravel check.** Before saving, the controller asks the database function `dates_are_taken()` whether the dates clash with a confirmed booking or an unexpired pending hold. The function is used because RLS hides other people's reservations from a normal query.
+2. **Row lock.** The controller runs inside a transaction and locks the venue row with `lockForUpdate()`. If two customers submit at the same moment, one waits for the other, so both cannot pass the check together.
+3. **Database trigger.** `trg_no_overlap` calls `prevent_overlapping_reservation()` and rejects any clash, even if the code above were bypassed.
+
+A pending request that is not answered within 24 hours becomes `expired` and frees the dates.
+
+---
+
+## 8. Security
+
+- **CSRF.** Forms that change data include `@csrf`, and Laravel checks the token.
+- **XSS.** All output uses Blade `{{ }}`, which escapes it. The project does not use `{!! !!}`.
+- **SQL injection.** Queries use Eloquent or bound parameters. The few raw SQL parts use fixed text.
+- **Mass assignment.** Models list their `$fillable` fields. `Model::preventSilentlyDiscardingAttributes()` is on, so an unexpected field raises an error instead of being ignored. The controller sets `status`, `user_id`, `venue_id` and `expires_at` itself.
+- **Authorization.** Routes use the `role` middleware, and controllers use policies. Owners only see their own venues, and opening another owner's venue returns 403.
+- **File uploads.** The receipt must be an image of at most 2 MB. It is saved on the private disk, never in a public folder. It is shown only through `reservations.receipt`, which checks the policy first.
+- **Database.** Limited roles and row-level security (section 6).
+
+---
+
+## 9. Environments and settings
+
+All settings come from `.env`. The file is not committed. `.env.example` shows the names.
+
+- **Local (development).** `APP_ENV=local` and `APP_DEBUG=true`, with PostgreSQL on `127.0.0.1`.
+- **Production (planned, not deployed yet).** Set `APP_ENV=production` and `APP_DEBUG=false`, so error details are never shown to visitors. Point `DB_HOST`, `DB_PORT`, `DB_DATABASE` and the passwords to the hosted PostgreSQL. Set `DB_SSLMODE=require` if the host needs encrypted connections. Create the roles with `create-roles.sql` and run `php artisan migrate --force` with the admin connection.
+- **Files.** Receipts use the private local disk (`FILESYSTEM_DISK=local`, folder `storage/app/private`). A hosted deployment would need a persistent disk or object storage for this folder.
+
+---
+
+## 10. Backup and restore
+
+Both scripts are in `scripts` and ask for the database password when they run, so it is never saved in a file.
+
+- **Backup:** `scripts\backup.bat` runs `pg_dump -Fc` and saves a file such as `backups\venue_finder_2026-10-21_2355.dump`. The `backups` folder is not committed.
+- **Restore:** `scripts\restore.bat backups\venue_finder_2026-10-21_2355.dump` creates a new empty database named `venue_finder_restore` and loads the backup into it. This proves the backup works without touching the live database.
+
+---
+
+## 11. Tests
+
+PHPUnit runs with `php artisan test`. The project currently has only the default Breeze tests (login, registration, password and profile).
+
+Tests for venues, reservations, validation and double booking are still to be written. They need a separate test database, because the migrations use PostgreSQL features (trigger, RLS) that the default in-memory SQLite setup cannot run. Never point the tests at the real `venue_finder` database. Use a separate `venue_finder_test` database.
+
+---
+
+## 12. Design decisions
+
+- **Three layers against double booking.** The most important rule is that dates are never booked twice. The code check gives friendly messages, the row lock handles two people at the same time, and the trigger is the last guard.
+- **RLS on reservations.** A bug in a controller still cannot show a customer someone else's reservation, because the database filters the rows itself.
+- **A function for the date check.** RLS hides other people's rows, so a normal query could not see a clash. `dates_are_taken()` returns only yes or no, so it reveals nothing private.
+- **Two database connections.** The website runs with the least privilege it needs. Only migrations use the administrator account.
+- **Private receipts.** A payment receipt is personal. It is stored on the private disk and served only after a policy check.
+- **Form Requests for validation.** Validation stays out of the controller, so each controller method is short and the rules are in one place.
+- **Policies for permissions.** Who may do what is written once and reused by routes, controllers and views.

@@ -46,6 +46,10 @@ class ReservationController extends Controller
         $reservations = (clone $base)
             ->with(['venue', 'user'])
             ->when($status !== '', fn ($query) => $query->where('status', $status))
+            // In the "All" view, keep each status together (pending first) so the page can show a section per status.
+            ->when($status === '', fn ($query) => $query->orderByRaw(
+                "case status when 'pending' then 1 when 'confirmed' then 2 when 'rejected' then 3 when 'cancelled' then 4 else 5 end"
+            ))
             ->latest()
             ->paginate(10)
             ->withQueryString();
