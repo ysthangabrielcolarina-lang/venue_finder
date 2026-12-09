@@ -24,6 +24,8 @@ Full title: *A Web-Based Event Venue Finder with Match Ranking, Cost Estimation,
 - Owners add, edit and delete their own venues, and choose amenities with checkboxes.
 - Protection against double booking (see section 7).
 - A dashboard for each role and a reservations page grouped by status.
+- A small read-only JSON API for venues and date availability (section 13).
+- Separate environments (local, testing, staging, production) with a settings check command (section 9).
 
 **Not built yet** (these are part of the project title, but no page uses them)
 
@@ -111,6 +113,8 @@ The password for every account is `password`.
 
 - `app/Http/Controllers` holds `VenueController`, `ReservationController`, `DashboardController`, `OwnerAreaController`, `AdminAreaController` and `ProfileController`, plus the Breeze login controllers.
 - `app/Http/Middleware/EnsureRole.php` is the `role` middleware. `role:owner,admin` lets either role in and returns 403 for everyone else.
+- `app/Http/Controllers/Api/VenueApiController.php` is the read-only JSON API. `routes/api.php` holds its routes.
+- `app/Console/Commands/EnvCheck.php` is the `php artisan env:check` command.
 - `app/Http/Requests` holds the validation rules: `VenueRequest`, `StoreReservationRequest` and `UpdateReservationRequest`.
 - `app/Models` holds `User`, `Venue`, `Reservation`, `Barangay`, `Amenity` and `TravelTime`.
 - `app/Policies` holds `VenuePolicy` and `ReservationPolicy`. They decide who may view, update, cancel, delete or manage a record.
@@ -258,11 +262,44 @@ A pending request that is not answered within 24 hours becomes `expired` and fre
 
 ## 9. Environments and settings
 
-All settings come from `.env`. The file is not committed. `.env.example` shows the names.
+All settings come from environment files. The real files are never committed, because they hold passwords. Only the `.example` templates are in Git.
 
-- **Local (development).** `APP_ENV=local` and `APP_DEBUG=true`, with PostgreSQL on `127.0.0.1`.
-- **Production (planned, not deployed yet).** Set `APP_ENV=production` and `APP_DEBUG=false`, so error details are never shown to visitors. Point `DB_HOST`, `DB_PORT`, `DB_DATABASE` and the passwords to the hosted PostgreSQL. Set `DB_SSLMODE=require` if the host needs encrypted connections. Create the roles with `create-roles.sql` and run `php artisan migrate --force` with the admin connection.
-- **Files.** Receipts use the private local disk (`FILESYSTEM_DISK=local`, folder `storage/app/private`). A hosted deployment would need a persistent disk or object storage for this folder.
+| Environment | File | Database | Used for |
+| --- | --- | --- | --- |
+| Local (development) | `.env` (from `.env.example`) | `venue_finder` | Daily work. `APP_DEBUG=true`. |
+| Testing | `.env.testing` | `venue_finder_test` | `php artisan test`. Wiped on every run. |
+| Staging | `.env.staging` (from `.env.staging.example`) | `venue_finder_staging` | A full copy used for a last check before going live. |
+| Production | `.env.production` or `.env` on the server (from `.env.production.example`) | the hosted PostgreSQL | The real site. `APP_DEBUG=false`. |
+
+Add `--env=staging` (or `--env=production`) to a command and Laravel reads that file instead of `.env`.
+
+### The same migrations on every environment
+
+```
+php artisan migrate --env=staging --database=pgsql_admin --force
+php artisan db:seed --class=RolesSeeder --env=staging --database=pgsql_admin --force
+```
+
+The first command builds the tables, and the second applies the limited privileges for `venue_app`. The same two commands work on production. This was tested on a second local database (`venue_finder_staging`).
+
+### Checking the settings
+
+`php artisan env:check` prints the environment, and the host, database, user and SSL mode of both connections, and tests that each one connects. It never prints passwords. In production it fails if `APP_DEBUG` is true, if the database connection is not encrypted (`DB_SSLMODE`), or if the website uses the admin account.
+
+### Production protections
+
+- `migrate:fresh`, `migrate:reset` and `db:wipe` refuse to run in production (`DB::prohibitDestructiveCommands` in `AppServiceProvider`). Production is updated with `migrate --force` only.
+- `DatabaseSeeder` skips the sample accounts and sample venues in production. It only loads the barangays, the amenities and the database privileges.
+- `DB_SSLMODE=require` encrypts the database connection. Many hosts (for example Supabase) require it.
+- `DB_ADMIN_HOST` and `DB_ADMIN_PORT` are optional. They let migrations use a direct database address while the website uses a pooler. When they are empty, the admin connection uses `DB_HOST` and `DB_PORT`.
+
+### Production database
+
+The system uses plain PostgreSQL, the same on local and production, so only the connection settings change. Production is prepared but **not deployed yet**: there is no hosted server, so the production connection has not been run against one. On a hosted database, create the roles once with `database/sql/create-roles.sql`, run the migrations with the admin account, then apply the privileges with `RolesSeeder`.
+
+### Files and storage
+
+Receipts use the private local disk (`FILESYSTEM_DISK=local`, folder `storage/app/private`). No storage bucket is used. The "storage policy" is the `ReservationPolicy`: a receipt can only be opened through the `reservations.receipt` route, and only by the customer who made the reservation, the venue's owners and admins. Tests prove that nobody else can open it and that it is never saved in the public folder. A hosted deployment needs a persistent disk for this folder, or object storage.
 
 ---
 
@@ -277,7 +314,7 @@ Both scripts are in `scripts` and ask for the database password when they run, s
 
 ## 11. Tests
 
-The project has automated tests that run with PHPUnit. There are 64 tests in total (the 25 that came with Laravel Breeze and 39 written for this system), and all of them pass.
+The project has automated tests that run with PHPUnit. There are 105 tests in total (the 25 that came with Laravel Breeze and 80 written for this system), and all of them pass.
 
 ### Separate test database
 
@@ -298,8 +335,12 @@ The first two commands are only needed once. After that, `php artisan test` is e
 | File | Tests | What it proves |
 | --- | --- | --- |
 | `tests/Feature/ReservationTest.php` | 17 | A customer can reserve free dates, and the request is held for 24 hours. Overlapping dates, a pending hold, past dates, too many guests, a missing receipt and a non-image receipt are all refused. An expired hold frees the dates. Extra form fields cannot change the status or the user. The owner can confirm or reject, and the customer can cancel or edit. |
+| `tests/Feature/VenueCrudTest.php` | 19 | Create, read, update and delete for venues, with validation (name, barangay, capacity, down payment, GCash number) and mass assignment (`is_verified` cannot be set from the form). Only approved owners and admins can add venues, owners can only change their own venues, and deleting a venue deletes its reservations. |
 | `tests/Feature/AccessControlTest.php` | 17 | A visitor must log in. Customers, owners and admins can only open the pages and actions their role allows. One owner cannot see or change another owner's venues or reservations. HTML typed into a venue name is escaped (XSS protection). |
+| `tests/Feature/ReceiptStorageTest.php` | 8 | Receipts can only be opened by the customer, the venue's owners and admins. Everyone else gets 403, a visitor is sent to log in, and the file is never saved in the public folder. |
+| `tests/Feature/ApiTest.php` | 8 | The JSON API returns venues with paging and filters, hides private fields, checks the dates it receives, answers errors in JSON, and is read-only. |
 | `tests/Feature/DatabaseRulesTest.php` | 5 | PostgreSQL itself refuses overlapping reservations (the trigger), an end date before the start date, an unknown status and an unknown role, even when Laravel is skipped. The `dates_are_taken()` function answers correctly. |
+| `tests/Feature/EnvironmentTest.php` | 6 | `env:check` passes with working connections, never prints a password, and fails in production when debug is on or the database connection is not encrypted. |
 
 The helper `tests/Concerns/MakesVenueData.php` builds the sample users, venues and reservations so each test stays short.
 
@@ -318,3 +359,31 @@ The tests connect as the `postgres` superuser, which bypasses row-level security
 - **Private receipts.** A payment receipt is personal. It is stored on the private disk and served only after a policy check.
 - **Form Requests for validation.** Validation stays out of the controller, so each controller method is short and the rules are in one place.
 - **Policies for permissions.** Who may do what is written once and reused by routes, controllers and views.
+
+---
+
+## 13. API
+
+A small read-only JSON API, under `/api`. It shows only what any visitor can already see on the website. It cannot create, change or delete anything, and it allows 60 requests per minute from the same address. Errors are always answered in JSON. The GCash number, the owners and `is_verified` are never shown.
+
+| Address | What it returns |
+| --- | --- |
+| `GET /api/venues` | The venue list, 9 per page, with the same filters as the website: `q`, `barangay`, `guests`, `max_price`, and `page`. |
+| `GET /api/venues/{id}` | One venue with its amenities. |
+| `GET /api/venues/{id}/availability?start_date=2026-12-20&end_date=2026-12-22` | `"available": true` or `false`. It uses the same database function as the reservation form (`dates_are_taken()`), so it reveals nothing about other people's reservations. Wrong or past dates return a 422 error. |
+
+Example:
+
+```
+GET /api/venues?max_price=10000
+
+{
+  "data": [
+    { "id": 2, "name": "Sample Venue B", "barangay": "Lamot 1", "capacity": 60,
+      "base_price": 8000, "down_payment": 0, "reservable": true }
+  ],
+  "meta": { "current_page": 1, "last_page": 1, "per_page": 9, "total": 1 }
+}
+```
+
+The code is in `routes/api.php` and `app/Http/Controllers/Api/VenueApiController.php`. The list reuses the `Venue::search()` scope, so the website and the API always agree.
