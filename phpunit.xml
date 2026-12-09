@@ -19,12 +19,16 @@
     </source>
     <php>
         <env name="APP_ENV" value="testing"/>
+        <!-- A key used only by tests. It is not secret. -->
+        <env name="APP_KEY" value="base64:JUa9JL7s8k+C0jQ4TCHy/xDE8xx7fsX7iZcyqaHNFw0="/>
         <env name="APP_MAINTENANCE_DRIVER" value="file"/>
         <env name="BCRYPT_ROUNDS" value="4"/>
         <env name="BROADCAST_CONNECTION" value="null"/>
         <env name="CACHE_STORE" value="array"/>
-        <env name="DB_CONNECTION" value="sqlite"/>
-        <env name="DB_DATABASE" value=":memory:"/>
+        <!--
+            The database settings are NOT here. With APP_ENV=testing, Laravel reads
+            the file .env.testing, which points at the separate venue_finder_test database.
+        -->
         <env name="DB_URL" value=""/>
         <env name="MAIL_MAILER" value="array"/>
         <env name="QUEUE_CONNECTION" value="sync"/>
