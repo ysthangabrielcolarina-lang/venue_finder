@@ -14,8 +14,9 @@ class AmenitySeeder extends Seeder
             'Kitchen', 'Tables and chairs', 'Restrooms', 'Sound system', 'WiFi',
         ];
 
+        // firstOrCreate: running the seeder again never fails or makes duplicates.
         foreach ($amenities as $name) {
-            Amenity::create(['name' => $name]);
+            Amenity::firstOrCreate(['name' => $name]);
         }
     }
 }

@@ -100,6 +100,34 @@ class ReceiptStorageTest extends TestCase
         Storage::disk('public')->assertMissing($path);
     }
 
+    public function test_receipts_go_to_the_bucket_when_the_s3_disk_is_the_default(): void
+    {
+        // Production sets FILESYSTEM_DISK=s3. The same code then saves to the bucket.
+        Storage::fake('s3');
+        config(['filesystems.default' => 's3']);
+        $this->withoutVite();
+
+        $customer = $this->customer();
+        $venue = $this->venue($this->owner(), ['down_payment' => 5000]);
+
+        $this->actingAs($customer)->post(route('reservations.store', $venue), [
+            'start_date' => $this->day(10),
+            'end_date' => $this->day(12),
+            'guest_count' => 50,
+            'receipt' => UploadedFile::fake()->createWithContent('receipt.png', base64_decode(self::PNG)),
+        ])->assertSessionHasNoErrors();
+
+        $reservation = Reservation::firstOrFail();
+
+        Storage::disk('s3')->assertExists($reservation->receipt_path);
+        Storage::disk('local')->assertMissing($reservation->receipt_path);
+        Storage::disk('public')->assertMissing($reservation->receipt_path);
+
+        // The bucket is private, so the file is still opened only through the policy-checked route.
+        $this->actingAs($customer)->get(route('reservations.receipt', $reservation))->assertOk();
+        $this->actingAs($this->customer())->get(route('reservations.receipt', $reservation))->assertForbidden();
+    }
+
     public function test_deleting_a_reservation_also_deletes_its_receipt_file(): void
     {
         $customer = $this->customer();

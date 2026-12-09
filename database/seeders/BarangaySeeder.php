@@ -17,12 +17,13 @@ class BarangaySeeder extends Seeder
             'Kanluran', 'Silangan', 'Prinza', 'San Isidro', 'Santo Tomas',
         ];
 
+        // firstOrCreate: running the seeder again never fails or makes duplicates.
+        // This matters in production, where "db:seed" may be run more than once.
         foreach ($barangays as $name) {
-            Barangay::create([
-                'name' => $name,
-                'latitude' => 14.147000,
-                'longitude' => 121.315000,
-            ]);
+            Barangay::firstOrCreate(
+                ['name' => $name],
+                ['latitude' => 14.147000, 'longitude' => 121.315000]
+            );
         }
     }
 }

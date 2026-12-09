@@ -56,7 +56,9 @@ return [
             'url' => env('AWS_URL'),
             'endpoint' => env('AWS_ENDPOINT'),
             'use_path_style_endpoint' => env('AWS_USE_PATH_STYLE_ENDPOINT', false),
-            'throw' => false,
+            // true: a failed upload raises an error. With false it would return false
+            // quietly, and a reservation could be saved without its receipt.
+            'throw' => true,
             'report' => false,
         ],
 

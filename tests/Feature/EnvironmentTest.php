@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 /**
@@ -51,6 +52,35 @@ class EnvironmentTest extends TestCase
         $this->artisan('env:check')
             ->expectsOutputToContain('DB_SSLMODE is not "require"')
             ->assertFailed();
+    }
+
+    public function test_env_check_warns_in_production_when_receipts_stay_on_the_local_disk(): void
+    {
+        $this->app->detectEnvironment(fn () => 'production');
+        config([
+            'app.debug' => false,
+            'database.connections.pgsql.sslmode' => 'require',
+            'database.connections.pgsql.username' => 'venue_app',
+            'filesystems.default' => 'local',
+        ]);
+
+        // A warning does not fail the check. It only reminds you.
+        $this->artisan('env:check')->expectsOutputToContain('Warning: Receipts are saved on the server');
+    }
+
+    public function test_env_check_tests_the_receipt_bucket_when_the_s3_disk_is_used(): void
+    {
+        Storage::fake('s3');
+        config(['filesystems.default' => 's3', 'filesystems.disks.s3.bucket' => 'receipts']);
+
+        $this->artisan('env:check')
+            ->expectsOutputToContain('s3: receipt bucket')
+            ->expectsOutputToContain('bucket   : receipts')
+            ->expectsOutputToContain('can write and delete files')
+            ->assertSuccessful();
+
+        // The test file is removed again.
+        $this->assertSame([], Storage::disk('s3')->allFiles());
     }
 
     public function test_the_admin_connection_can_use_its_own_host_and_port(): void
