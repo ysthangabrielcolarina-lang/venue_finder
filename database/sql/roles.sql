@@ -2,7 +2,13 @@
 REVOKE CREATE ON SCHEMA public FROM PUBLIC;
 
 -- Let both roles connect and see the schema.
-GRANT CONNECT ON DATABASE venue_finder TO venue_app, venue_readonly;
+-- current_database() makes this work on every environment, whatever the database is
+-- called (venue_finder locally, venue_finder_staging, or "postgres" on a hosted server).
+DO $$
+BEGIN
+  EXECUTE format('GRANT CONNECT ON DATABASE %I TO venue_app, venue_readonly', current_database());
+END
+$$;
 GRANT USAGE ON SCHEMA public TO venue_app, venue_readonly;
 
 -- venue_app: what the website needs, nothing more.
