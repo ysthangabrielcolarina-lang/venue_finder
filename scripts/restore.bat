@@ -15,11 +15,26 @@ if "%BACKUP_FILE%"=="" (
     exit /b 1
 )
 
+if not exist "%BACKUP_FILE%" (
+    echo Backup file not found: %BACKUP_FILE%
+    exit /b 1
+)
+
 set /p PGPASSWORD=Enter the password for %DB_USER%: 
 
 REM Start from an empty database so the restore is a clean proof.
-dropdb -h %DB_HOST% -p %DB_PORT% -U %DB_USER% --if-exists %RESTORE_DB%
+REM --force disconnects anyone still using the old copy (for example pgAdmin).
+dropdb -h %DB_HOST% -p %DB_PORT% -U %DB_USER% --if-exists --force %RESTORE_DB%
+if errorlevel 1 (
+    echo Could not remove the old %RESTORE_DB%. Nothing was restored.
+    exit /b 1
+)
+
 createdb -h %DB_HOST% -p %DB_PORT% -U %DB_USER% %RESTORE_DB%
+if errorlevel 1 (
+    echo Could not create %RESTORE_DB%. Nothing was restored.
+    exit /b 1
+)
 
 pg_restore -h %DB_HOST% -p %DB_PORT% -U %DB_USER% -d %RESTORE_DB% "%BACKUP_FILE%"
 
