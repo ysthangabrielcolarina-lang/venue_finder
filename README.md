@@ -277,9 +277,35 @@ Both scripts are in `scripts` and ask for the database password when they run, s
 
 ## 11. Tests
 
-PHPUnit runs with `php artisan test`. The project currently has only the default Breeze tests (login, registration, password and profile).
+The project has automated tests that run with PHPUnit. There are 64 tests in total (the 25 that came with Laravel Breeze and 39 written for this system), and all of them pass.
 
-Tests for venues, reservations, validation and double booking are still to be written. They need a separate test database, because the migrations use PostgreSQL features (trigger, RLS) that the default in-memory SQLite setup cannot run. Never point the tests at the real `venue_finder` database. Use a separate `venue_finder_test` database.
+### Separate test database
+
+Tests never touch the real data. They run on their own PostgreSQL database named `venue_finder_test`, which is set in the `.env.testing` file (this file is not uploaded to GitHub, because it holds a password). `tests/TestCase.php` has a safety check: if the tests are pointed at any other database, they stop with an error before anything is changed. Each test uses `RefreshDatabase`, so it starts from a freshly migrated database.
+
+### How to run them
+
+```
+psql -U postgres -c "CREATE DATABASE venue_finder_test;"
+php artisan migrate:fresh --env=testing
+php artisan test
+```
+
+The first two commands are only needed once. After that, `php artisan test` is enough.
+
+### What is tested
+
+| File | Tests | What it proves |
+| --- | --- | --- |
+| `tests/Feature/ReservationTest.php` | 17 | A customer can reserve free dates, and the request is held for 24 hours. Overlapping dates, a pending hold, past dates, too many guests, a missing receipt and a non-image receipt are all refused. An expired hold frees the dates. Extra form fields cannot change the status or the user. The owner can confirm or reject, and the customer can cancel or edit. |
+| `tests/Feature/AccessControlTest.php` | 17 | A visitor must log in. Customers, owners and admins can only open the pages and actions their role allows. One owner cannot see or change another owner's venues or reservations. HTML typed into a venue name is escaped (XSS protection). |
+| `tests/Feature/DatabaseRulesTest.php` | 5 | PostgreSQL itself refuses overlapping reservations (the trigger), an end date before the start date, an unknown status and an unknown role, even when Laravel is skipped. The `dates_are_taken()` function answers correctly. |
+
+The helper `tests/Concerns/MakesVenueData.php` builds the sample users, venues and reservations so each test stays short.
+
+### Limits
+
+The tests connect as the `postgres` superuser, which bypasses row-level security, so the RLS policies are not tested directly. The three layers against double booking (the Laravel check, the row lock and the database trigger) are covered by the reservation and database tests.
 
 ---
 
