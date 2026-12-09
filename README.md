@@ -42,7 +42,8 @@ Full title: *A Web-Based Event Venue Finder with Match Ranking, Cost Estimation,
 
 - PHP 8.2 and Laravel 12, with Blade views
 - Laravel Breeze for login and registration
-- PostgreSQL 17 (managed with pgAdmin)
+- PostgreSQL 17 (managed with pgAdmin) on local
+- Supabase for production: hosted PostgreSQL and private Storage bucket (S3 protocol)
 - Tailwind CSS and Vite
 - PHPUnit for tests
 - Windows with XAMPP for local development
@@ -122,7 +123,7 @@ The password for every account is `password`.
 - `resources/views` holds the Blade pages.
 - `routes/web.php` holds the routes. `routes/auth.php` holds the Breeze routes.
 - `database/migrations` holds the table definitions, the constraints, the overlap trigger and the row-level security policies.
-- `database/sql` holds `create-roles.sql` and `roles.sql`.
+- `database/sql` holds `create-roles.sql`, `roles.sql` and `storage-policy-check.sql`.
 - `scripts` holds `backup.bat` and `restore.bat`.
 
 ### How one request flows (reserving a venue)
@@ -255,7 +256,7 @@ A pending request that is not answered within 24 hours becomes `expired` and fre
 - **SQL injection.** Queries use Eloquent or bound parameters. The few raw SQL parts use fixed text.
 - **Mass assignment.** Models list their `$fillable` fields. `Model::preventSilentlyDiscardingAttributes()` is on, so an unexpected field raises an error instead of being ignored. The controller sets `status`, `user_id`, `venue_id` and `expires_at` itself.
 - **Authorization.** Routes use the `role` middleware, and controllers use policies. Owners only see their own venues, and opening another owner's venue returns 403.
-- **File uploads.** The receipt must be an image of at most 2 MB. It is saved on the private disk, never in a public folder. It is shown only through `reservations.receipt`, which checks the policy first.
+- **File uploads.** The receipt must be an image of at most 2 MB. It is saved on a private disk locally and in a private Supabase Storage bucket in production, never in a public folder. It is shown only through `reservations.receipt`, which checks the policy first.
 - **Database.** Limited roles and row-level security (section 6).
 
 ---
@@ -269,7 +270,7 @@ All settings come from environment files. The real files are never committed, be
 | Local (development) | `.env` (from `.env.example`) | `venue_finder` | Daily work. `APP_DEBUG=true`. |
 | Testing | `.env.testing` | `venue_finder_test` | `php artisan test`. Wiped on every run. |
 | Staging | `.env.staging` (from `.env.staging.example`) | `venue_finder_staging` | A full copy used for a last check before going live. |
-| Production | `.env.production` or `.env` on the server (from `.env.production.example`) | the hosted PostgreSQL | The real site. `APP_DEBUG=false`. |
+| Production | `.env.production` or `.env` on the server (from `.env.production.example`) | Supabase PostgreSQL (database `postgres`) | The real site. `APP_DEBUG=false`. |
 
 Add `--env=staging` (or `--env=production`) to a command and Laravel reads that file instead of `.env`.
 
@@ -280,11 +281,11 @@ php artisan migrate --env=staging --database=pgsql_admin --force
 php artisan db:seed --class=RolesSeeder --env=staging --database=pgsql_admin --force
 ```
 
-The first command builds the tables, and the second applies the limited privileges for `venue_app`. The same two commands work on production. This was tested on a second local database (`venue_finder_staging`).
+The first command builds the tables, and the second applies the limited privileges for `venue_app`. The same two commands were run on production (Supabase) and on a second local database (`venue_finder_staging`). The seeders use `firstOrCreate`, so running them again never fails or makes duplicates. `roles.sql` uses `current_database()`, so it works whatever the database is called (`venue_finder` locally, `postgres` on Supabase).
 
 ### Checking the settings
 
-`php artisan env:check` prints the environment, and the host, database, user and SSL mode of both connections, and tests that each one connects. It never prints passwords. In production it fails if `APP_DEBUG` is true, if the database connection is not encrypted (`DB_SSLMODE`), or if the website uses the admin account.
+`php artisan env:check` prints the environment, and the host, database, user and SSL mode of both connections, and tests that each one connects. When receipts use a bucket it also writes and deletes a tiny test image to prove the keys work. It never prints passwords or keys. In production it fails if `APP_DEBUG` is true, if the database connection is not encrypted (`DB_SSLMODE`), or if the website uses the admin account. It only warns if receipts are still on the server's own disk.
 
 ### Production protections
 
@@ -293,13 +294,28 @@ The first command builds the tables, and the second applies the limited privileg
 - `DB_SSLMODE=require` encrypts the database connection. Many hosts (for example Supabase) require it.
 - `DB_ADMIN_HOST` and `DB_ADMIN_PORT` are optional. They let migrations use a direct database address while the website uses a pooler. When they are empty, the admin connection uses `DB_HOST` and `DB_PORT`.
 
-### Production database
+### Production database (Supabase)
 
-The system uses plain PostgreSQL, the same on local and production, so only the connection settings change. Production is prepared but **not deployed yet**: there is no hosted server, so the production connection has not been run against one. On a hosted database, create the roles once with `database/sql/create-roles.sql`, run the migrations with the admin account, then apply the privileges with `RolesSeeder`.
+Production runs on a Supabase PostgreSQL project (region Sydney). It is the same PostgreSQL as local, so only the connection settings change. Laravel connects through the **session pooler**, which works on IPv4 networks. Supabase user names end with the project code, for example `venue_app.<project code>`.
 
-### Files and storage
+How it was set up:
 
-Receipts use the private local disk (`FILESYSTEM_DISK=local`, folder `storage/app/private`). No storage bucket is used. The "storage policy" is the `ReservationPolicy`: a receipt can only be opened through the `reservations.receipt` route, and only by the customer who made the reservation, the venue's owners and admins. Tests prove that nobody else can open it and that it is never saved in the public folder. A hosted deployment needs a persistent disk for this folder, or object storage.
+1. Create the project. The Supabase Data API is switched off, because Laravel talks to PostgreSQL directly and the tables hold user data.
+2. Create the two accounts once in the Supabase SQL Editor: `CREATE ROLE venue_app LOGIN PASSWORD '...'` and `CREATE ROLE venue_readonly LOGIN PASSWORD '...'`.
+3. Fill in `.env.production` (`DB_HOST`, `DB_USERNAME=venue_app.<project code>`, `DB_ADMIN_USERNAME=postgres.<project code>`, the passwords, `DB_SSLMODE=require`).
+4. `php artisan env:check --env=production` shows both connections connected.
+5. `php artisan migrate --env=production --database=pgsql_admin --force` ran all 13 migrations.
+6. `php artisan db:seed --env=production --database=pgsql_admin --force` loaded the barangays, the amenities and the database privileges, but no sample accounts.
+7. `php artisan migrate:fresh --env=production` is refused, as intended.
+
+The website itself is **not hosted on a public server yet**. Production was tested by running the commands from the developer's computer with `--env=production`.
+
+### Files and storage (receipts)
+
+- **Local and tests:** the private local disk (`FILESYSTEM_DISK=local`, folder `storage/app/private`).
+- **Production:** a private Supabase Storage bucket named `receipts` (`FILESYSTEM_DISK=s3`). It is limited to 2 MB and image types only. Laravel talks to it through the S3 protocol, with the `league/flysystem-aws-s3-v3` package and the `AWS_*` settings in `.env.production`. The S3 disk has `throw` on, so a failed upload raises an error instead of saving a reservation without its receipt.
+
+**Storage policy.** Supabase refuses every request to a bucket that has no matching RLS policy, so the bucket has **no policy** on purpose. Nobody can reach it through the Supabase web API. Only the Laravel server can, with its S3 access key (the key bypasses RLS, so it exists only in `.env.production`, never in Git). The server then serves a receipt only through the `reservations.receipt` route, after `ReservationPolicy` allows it: the customer who made the reservation, the owners of that venue, and admins. `database/sql/storage-policy-check.sql` shows the bucket settings and the (empty) policy list in the SQL Editor. Tests prove that nobody else can open a receipt, that it is never saved in the public folder, and that the same code saves to the bucket when the `s3` disk is used.
 
 ---
 
@@ -314,7 +330,7 @@ Both scripts are in `scripts` and ask for the database password when they run, s
 
 ## 11. Tests
 
-The project has automated tests that run with PHPUnit. There are 105 tests in total (the 25 that came with Laravel Breeze and 80 written for this system), and all of them pass.
+The project has automated tests that run with PHPUnit. There are 108 tests in total (the 25 that came with Laravel Breeze and 83 written for this system), and all of them pass.
 
 ### Separate test database
 
@@ -337,10 +353,10 @@ The first two commands are only needed once. After that, `php artisan test` is e
 | `tests/Feature/ReservationTest.php` | 17 | A customer can reserve free dates, and the request is held for 24 hours. Overlapping dates, a pending hold, past dates, too many guests, a missing receipt and a non-image receipt are all refused. An expired hold frees the dates. Extra form fields cannot change the status or the user. The owner can confirm or reject, and the customer can cancel or edit. |
 | `tests/Feature/VenueCrudTest.php` | 19 | Create, read, update and delete for venues, with validation (name, barangay, capacity, down payment, GCash number) and mass assignment (`is_verified` cannot be set from the form). Only approved owners and admins can add venues, owners can only change their own venues, and deleting a venue deletes its reservations. |
 | `tests/Feature/AccessControlTest.php` | 17 | A visitor must log in. Customers, owners and admins can only open the pages and actions their role allows. One owner cannot see or change another owner's venues or reservations. HTML typed into a venue name is escaped (XSS protection). |
-| `tests/Feature/ReceiptStorageTest.php` | 8 | Receipts can only be opened by the customer, the venue's owners and admins. Everyone else gets 403, a visitor is sent to log in, and the file is never saved in the public folder. |
+| `tests/Feature/ReceiptStorageTest.php` | 9 | Receipts can only be opened by the customer, the venue's owners and admins. Everyone else gets 403, a visitor is sent to log in, and the file is never saved in the public folder. When the `s3` disk is the default, receipts go to the bucket and are still opened only through the policy-checked route. |
 | `tests/Feature/ApiTest.php` | 8 | The JSON API returns venues with paging and filters, hides private fields, checks the dates it receives, answers errors in JSON, and is read-only. |
 | `tests/Feature/DatabaseRulesTest.php` | 5 | PostgreSQL itself refuses overlapping reservations (the trigger), an end date before the start date, an unknown status and an unknown role, even when Laravel is skipped. The `dates_are_taken()` function answers correctly. |
-| `tests/Feature/EnvironmentTest.php` | 6 | `env:check` passes with working connections, never prints a password, and fails in production when debug is on or the database connection is not encrypted. |
+| `tests/Feature/EnvironmentTest.php` | 8 | `env:check` passes with working connections, never prints a password, fails in production when debug is on or the database connection is not encrypted, warns when receipts stay on the local disk, and tests the receipt bucket. |
 
 The helper `tests/Concerns/MakesVenueData.php` builds the sample users, venues and reservations so each test stays short.
 
@@ -356,7 +372,9 @@ The tests connect as the `postgres` superuser, which bypasses row-level security
 - **RLS on reservations.** A bug in a controller still cannot show a customer someone else's reservation, because the database filters the rows itself.
 - **A function for the date check.** RLS hides other people's rows, so a normal query could not see a clash. `dates_are_taken()` returns only yes or no, so it reveals nothing private.
 - **Two database connections.** The website runs with the least privilege it needs. Only migrations use the administrator account.
-- **Private receipts.** A payment receipt is personal. It is stored on the private disk and served only after a policy check.
+- **Private receipts.** A payment receipt is personal. It is stored on a private disk or in a private bucket and served only after a policy check.
+- **A bucket in production.** Hosts with temporary disks erase local files on restart, so production keeps receipts in a private Supabase Storage bucket. The same code runs locally on the private disk, because only `FILESYSTEM_DISK` changes.
+- **Safe production commands.** `migrate:fresh` is refused, the seeder skips sample accounts, and the seeders can run twice without errors.
 - **Form Requests for validation.** Validation stays out of the controller, so each controller method is short and the rules are in one place.
 - **Policies for permissions.** Who may do what is written once and reused by routes, controllers and views.
 
