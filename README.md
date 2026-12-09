@@ -45,6 +45,7 @@ Full title: *A Web-Based Event Venue Finder with Match Ranking, Cost Estimation,
 - PostgreSQL 17 (managed with pgAdmin) on local
 - Supabase for production: hosted PostgreSQL and private Storage bucket (S3 protocol)
 - Tailwind CSS and Vite
+- Alpine.js (small JavaScript in the Blade views, installed with Breeze)
 - PHPUnit for tests
 - Windows with XAMPP for local development
 
@@ -134,6 +135,8 @@ The password for every account is `password`.
 4. **Controller.** `ReservationController@store` runs inside a database transaction. It locks the venue row, then asks the model whether the dates are free.
 5. **Model.** `Reservation::datesTaken()` asks the database. The model fills only the allowed fields (`$fillable`). The controller sets `status`, `user_id`, `venue_id` and `expires_at` itself.
 6. **View.** The customer is sent to the reservation page, which is a Blade view that displays the saved data.
+
+**JavaScript in the view.** Before step 1, the reservation form (`resources/views/reservations/create.blade.php`) uses a small Alpine.js script. When the customer picks both dates, the browser calls the JSON API (`GET /api/venues/{venue}/availability`) and shows "These dates are free" or "already taken" at once, without reloading the page. If the dates are taken, the send button is disabled. The script is only a convenience: the form still works without JavaScript, and steps 3 to 5 (validation, the row lock and the database trigger) check the dates again when the form is sent. Livewire was not used, because one small feature does not need another package.
 
 ---
 
@@ -330,7 +333,7 @@ Both scripts are in `scripts` and ask for the database password when they run, s
 
 ## 11. Tests
 
-The project has automated tests that run with PHPUnit. There are 108 tests in total (the 25 that came with Laravel Breeze and 83 written for this system), and all of them pass.
+The project has automated tests that run with PHPUnit. There are 114 tests in total (the 25 that came with Laravel Breeze and 89 written for this system), and all of them pass.
 
 ### Separate test database
 
@@ -356,6 +359,7 @@ The first two commands are only needed once. After that, `php artisan test` is e
 | `tests/Feature/ReceiptStorageTest.php` | 9 | Receipts can only be opened by the customer, the venue's owners and admins. Everyone else gets 403, a visitor is sent to log in, and the file is never saved in the public folder. When the `s3` disk is the default, receipts go to the bucket and are still opened only through the policy-checked route. |
 | `tests/Feature/ApiTest.php` | 8 | The JSON API returns venues with paging and filters, hides private fields, checks the dates it receives, answers errors in JSON, and is read-only. |
 | `tests/Feature/DatabaseRulesTest.php` | 5 | PostgreSQL itself refuses overlapping reservations (the trigger), an end date before the start date, an unknown status and an unknown role, even when Laravel is skipped. The `dates_are_taken()` function answers correctly. |
+| `tests/Feature/LiveAvailabilityTest.php` | 6 | The reservation form carries the Alpine.js script and points it at the venue's availability API, the form still has its normal fields and CSRF token, the API answers free, taken and invalid dates the way the script expects, and the server still refuses taken dates when the form is sent. A real browser is not tested. |
 | `tests/Feature/EnvironmentTest.php` | 8 | `env:check` passes with working connections, never prints a password, fails in production when debug is on or the database connection is not encrypted, warns when receipts stay on the local disk, and tests the receipt bucket. |
 
 The helper `tests/Concerns/MakesVenueData.php` builds the sample users, venues and reservations so each test stays short.
@@ -375,6 +379,7 @@ The tests connect as the `postgres` superuser, which bypasses row-level security
 - **Private receipts.** A payment receipt is personal. It is stored on a private disk or in a private bucket and served only after a policy check.
 - **A bucket in production.** Hosts with temporary disks erase local files on restart, so production keeps receipts in a private Supabase Storage bucket. The same code runs locally on the private disk, because only `FILESYSTEM_DISK` changes.
 - **Safe production commands.** `migrate:fresh` is refused, the seeder skips sample accounts, and the seeders can run twice without errors.
+- **JavaScript only where it helps.** The pages are normal server-rendered Blade. One small Alpine.js script checks dates live against the project's own API, and the server still decides.
 - **Form Requests for validation.** Validation stays out of the controller, so each controller method is short and the rules are in one place.
 - **Policies for permissions.** Who may do what is written once and reused by routes, controllers and views.
 
