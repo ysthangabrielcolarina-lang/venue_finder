@@ -102,10 +102,13 @@ return [
 
         // The administrator connection: used only for migrations and seeding,
         // because venue_app is not allowed to create or drop tables.
+        // On a hosted database the website may connect through a pooler, while
+        // migrations need the direct connection. DB_ADMIN_HOST and DB_ADMIN_PORT are
+        // optional: when they are empty, this connection uses DB_HOST and DB_PORT.
         'pgsql_admin' => [
             'driver' => 'pgsql',
-            'host' => env('DB_HOST', '127.0.0.1'),
-            'port' => env('DB_PORT', '5432'),
+            'host' => env('DB_ADMIN_HOST', env('DB_HOST', '127.0.0.1')),
+            'port' => env('DB_ADMIN_PORT', env('DB_PORT', '5432')),
             'database' => env('DB_DATABASE', 'laravel'),
             'username' => env('DB_ADMIN_USERNAME', 'postgres'),
             'password' => env('DB_ADMIN_PASSWORD', ''),

@@ -28,6 +28,10 @@ class AppServiceProvider extends ServiceProvider
         // Throw an error instead of silently ignoring fields that are not in $fillable.
         Model::preventSilentlyDiscardingAttributes();
 
+        // In production, commands that erase data (migrate:fresh, migrate:reset,
+        // db:wipe) refuse to run. Production is updated with "migrate --force" only.
+        DB::prohibitDestructiveCommands($this->app->isProduction());
+
         // Prepare the menu data in a class, so the Blade file only displays it.
         View::composer('partials.role-nav', NavigationComposer::class);
 

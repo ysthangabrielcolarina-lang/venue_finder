@@ -26,3 +26,5 @@ Thumbs.db
 .env.testing
 
 test-results.txt
+
+.env.staging
