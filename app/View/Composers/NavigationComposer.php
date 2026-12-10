@@ -38,7 +38,7 @@ class NavigationComposer
 
         // Each item: [label, address, route names that mean "you are here"]
         $items = [
-            ['Dashboard', route('dashboard'), ['dashboard']],
+            ['Home', route('dashboard'), ['dashboard']],
         ];
 
         // Owners only manage their own venues, so they don't get the full venue list.
