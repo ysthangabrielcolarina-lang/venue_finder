@@ -1,12 +1,19 @@
 <x-layouts.public title="Reserve a venue">
-    <a href="{{ route('venues.show', $venue) }}" class="text-sm underline">&larr; Back to {{ $venue->name }}</a>
-    <h1 class="text-2xl font-semibold mt-3 mb-4">Reserve {{ $venue->name }}</h1>
+    <a href="{{ route('venues.show', $venue) }}" class="text-sm font-medium text-indigo-600 hover:text-indigo-700">&larr; Back to {{ $venue->name }}</a>
 
-    <div class="bg-white rounded shadow p-6">
-        <dl class="grid grid-cols-3 gap-4 text-sm mb-6">
-            <div><dt class="text-gray-500">Capacity</dt><dd>{{ $venue->capacity }} guests</dd></div>
-            <div><dt class="text-gray-500">Base price</dt><dd>₱{{ number_format($venue->base_price, 2) }}</dd></div>
-            <div><dt class="text-gray-500">Down payment</dt><dd>₱{{ number_format($venue->down_payment, 2) }}</dd></div>
+    <div class="mt-4 overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
+        {{-- Header band with the venue summary --}}
+        <div class="bg-gradient-to-br from-indigo-600 to-indigo-800 px-6 py-6 text-white">
+            <p class="text-xs font-semibold uppercase tracking-wide text-indigo-100">Reservation request</p>
+            <h1 class="mt-1 text-2xl font-semibold">Reserve {{ $venue->name }}</h1>
+            <p class="mt-1 text-sm text-indigo-100">{{ $venue->barangay->name ?? 'Calauan' }}</p>
+        </div>
+
+        <div class="p-6">
+        <dl class="mb-6 grid grid-cols-1 gap-3 text-sm sm:grid-cols-3">
+            <div class="rounded-xl bg-gray-50 p-4"><dt class="text-gray-500">Capacity</dt><dd class="mt-1 text-lg font-semibold">{{ $venue->capacity }} guests</dd></div>
+            <div class="rounded-xl bg-gray-50 p-4"><dt class="text-gray-500">Base price</dt><dd class="mt-1 text-lg font-semibold">₱{{ number_format($venue->base_price, 2) }}</dd></div>
+            <div class="rounded-xl bg-gray-50 p-4"><dt class="text-gray-500">Down payment</dt><dd class="mt-1 text-lg font-semibold">₱{{ number_format($venue->down_payment, 2) }}</dd></div>
         </dl>
 
         {{--
@@ -60,12 +67,12 @@
             <div class="grid grid-cols-2 gap-4">
                 <div>
                     <label for="start_date" class="block text-sm font-medium">Start date</label>
-                    <input id="start_date" name="start_date" type="date" value="{{ old('start_date') }}" x-model="start" x-on:change="check()" class="mt-1 w-full rounded border-gray-300">
+                    <input id="start_date" name="start_date" type="date" value="{{ old('start_date') }}" x-model="start" x-on:change="check()" class="mt-1 w-full rounded-lg border-gray-300 focus:border-indigo-500 focus:ring-indigo-500">
                     @error('start_date')<p class="text-sm text-red-600 mt-1">{{ $message }}</p>@enderror
                 </div>
                 <div>
                     <label for="end_date" class="block text-sm font-medium">End date</label>
-                    <input id="end_date" name="end_date" type="date" value="{{ old('end_date') }}" x-model="end" x-on:change="check()" class="mt-1 w-full rounded border-gray-300">
+                    <input id="end_date" name="end_date" type="date" value="{{ old('end_date') }}" x-model="end" x-on:change="check()" class="mt-1 w-full rounded-lg border-gray-300 focus:border-indigo-500 focus:ring-indigo-500">
                     @error('end_date')<p class="text-sm text-red-600 mt-1">{{ $message }}</p>@enderror
                 </div>
             </div>
@@ -79,12 +86,12 @@
 
             <div>
                 <label for="guest_count" class="block text-sm font-medium">Number of guests</label>
-                <input id="guest_count" name="guest_count" type="number" min="1" value="{{ old('guest_count') }}" class="mt-1 w-full rounded border-gray-300">
+                <input id="guest_count" name="guest_count" type="number" min="1" value="{{ old('guest_count') }}" class="mt-1 w-full rounded-lg border-gray-300 focus:border-indigo-500 focus:ring-indigo-500">
                 @error('guest_count')<p class="text-sm text-red-600 mt-1">{{ $message }}</p>@enderror
             </div>
 
             @if ($venue->down_payment > 0)
-                <div class="rounded bg-gray-50 p-4 text-sm">
+                <div class="rounded-xl border border-indigo-100 bg-indigo-50 p-4 text-sm text-indigo-900">
                     <p class="font-medium">Pay the down payment by GCash</p>
                     <p>Send ₱{{ number_format($venue->down_payment, 2) }} to
                         <strong>{{ $venue->gcash_number ?: 'the owner (ask for the number)' }}</strong>,
@@ -100,10 +107,11 @@
                 @error('receipt')<p class="text-sm text-red-600 mt-1">{{ $message }}</p>@enderror
             </div>
 
-            <div class="flex gap-3">
-                <button x-bind:disabled="status === 'taken'" class="bg-indigo-600 text-white px-4 py-2 rounded disabled:opacity-50 disabled:cursor-not-allowed">Send request</button>
-                <a href="{{ route('venues.show', $venue) }}" class="px-4 py-2 underline">Cancel</a>
+            <div class="flex items-center gap-3 border-t border-gray-100 pt-5">
+                <button x-bind:disabled="status === 'taken'" class="inline-flex h-10 items-center rounded-lg bg-indigo-600 px-5 text-sm font-medium text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50">Send request</button>
+                <a href="{{ route('venues.show', $venue) }}" class="px-3 py-2 text-sm text-gray-600 hover:underline">Cancel</a>
             </div>
         </form>
+        </div>
     </div>
 </x-layouts.public>

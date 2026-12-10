@@ -10,7 +10,7 @@
 
     <div class="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between">
         <a href="{{ route('home') }}" class="flex items-center gap-2">
-            <span class="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-600 text-sm font-semibold text-white">VF</span>
+            <x-logo class="h-10 w-auto" />
             <span class="hidden font-semibold sm:inline">Calauan Venue Finder</span>
         </a>
 
