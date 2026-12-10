@@ -4,6 +4,7 @@
         <div class="max-w-6xl mx-auto px-4 py-12 sm:py-16">
             <h1 class="text-3xl font-semibold text-white sm:text-4xl">Find the perfect venue in Calauan</h1>
             <p class="mt-3 max-w-2xl text-indigo-100">Compare venues by location, capacity, and budget, then send your request to the owner.</p>
+            <a href="{{ route('match') }}" class="mt-4 inline-flex items-center rounded-lg bg-white px-4 py-2 text-sm font-semibold text-indigo-700 shadow-sm transition hover:bg-indigo-50">Not sure which one? Find my best match</a>
 
             <form method="GET" action="{{ route('venues.index') }}" class="mt-8 rounded-2xl bg-white p-4 shadow-lg sm:p-5">
                 <div class="grid items-end gap-4 sm:grid-cols-2 lg:grid-cols-12">

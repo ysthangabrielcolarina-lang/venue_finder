@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AdminAreaController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\MatchController;
 use App\Http\Controllers\OwnerAreaController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ReservationController;
@@ -17,6 +18,9 @@ Route::middleware('auth')->group(function () {
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
 });
+
+// Anyone can ask for a match ranking: it only reads venues.
+Route::get('/match', MatchController::class)->name('match');
 
 // Venues: owners and admins manage them. This group must come BEFORE the public
 Route::middleware(['auth', 'role:owner,admin'])->group(function () {

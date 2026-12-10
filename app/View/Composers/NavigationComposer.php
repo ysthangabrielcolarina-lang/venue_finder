@@ -47,6 +47,7 @@ class NavigationComposer
         }
 
         if ($user->isCustomer()) {
+            $items[] = ['Find my match', route('match'), ['match']];
             $items[] = ['My reservations', route('reservations.index'), ['reservations.*']];
         } elseif ($user->isStaff()) {
             $items[] = $user->isOwner()
