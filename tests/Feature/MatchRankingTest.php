@@ -81,7 +81,7 @@ class MatchRankingTest extends TestCase
         $this->get(route('match', ['barangays' => [$guestBarangay->id]]))
             ->assertOk()
             ->assertSee('Guests travel about 20 min on average')
-            ->assertSee('Travel 80%');
+            ->assertSee('Travel 25%');
     }
 
     public function test_an_unknown_amenity_is_refused(): void

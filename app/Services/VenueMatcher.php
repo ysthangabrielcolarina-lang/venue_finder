@@ -16,8 +16,9 @@ use Illuminate\Support\Collection;
  *   capacity  25   cannot hold the guests = 0. Up to 1.5 times the guests = 100.
  *                  Bigger than that takes off 40 points for each extra "1 times the guests".
  *   amenities 25   the share of wanted amenities the venue has.
- *   travel    20   average minutes from the guests' barangays. 10 minutes or less = 100.
- *                  Each extra minute takes off 2 points (60 minutes or more = 0).
+ *   travel    20   average minutes from the guests' barangays. 5 minutes or less = 100.
+ *                  Each extra minute takes off 5 points (25 minutes or more = 0).
+ *                  Calauan is small, so a stricter scale is needed to tell venues apart.
  *
  * A venue that cannot hold the guests never scores above 40, whatever else it offers.
  */
@@ -183,7 +184,7 @@ class VenueMatcher
 
     private function travelPart(array $minutes): array
     {
-        $score = (int) max(0, min(100, round(100 - ($minutes['average'] - 10) * 2)));
+        $score = (int) max(0, min(100, round(100 - ($minutes['average'] - 5) * 5)));
 
         return [
             'score' => $score,

@@ -140,7 +140,7 @@ class VenueMatcherTest extends TestCase
         $result = $this->score($venue, $this->criteria(), collect([$guests]), collect(['1-7' => 20]));
 
         $this->assertSame(20, $result['minutes']['average']);
-        $this->assertSame(80, $result['parts']['travel']['score']);
+        $this->assertSame(25, $result['parts']['travel']['score']);
     }
 
     public function test_only_the_filled_in_boxes_count_towards_the_score(): void
@@ -185,4 +185,4 @@ class VenueMatcherTest extends TestCase
         $this->assertLessThan(strpos($why, 'Holds'), strpos($why, 'Within your budget'));
         $this->assertLessThan(strpos($why, 'Has 1 of 1'), strpos($why, 'Holds'));
     }
-}
+}   

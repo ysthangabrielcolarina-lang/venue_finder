@@ -129,7 +129,7 @@
                     </ol>
 
                     <p class="mt-6 text-xs text-gray-500">
-                        How the score works: budget 30, capacity 25, amenities 25, travel time 20 points. Only the boxes you filled in count. A venue that cannot hold your guests never scores above 40%. Travel times are estimated from the distance between barangays at an average of 30 km/h, unless a time is saved for that venue.
+                        How the score works: budget 30, capacity 25, amenities 25, travel time 20 points. Only the boxes you filled in count. A venue that cannot hold your guests never scores above 40%. Travel times are estimated from the distance between barangays at an average of 30 km/h (5 minutes or less is full marks, 25 minutes or more is zero), unless a time is saved for that venue.
                     </p>
                 @endif
             </section>
