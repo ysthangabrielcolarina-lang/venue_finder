@@ -10,8 +10,8 @@
 
     <div class="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between">
         <a href="{{ route('home') }}" class="flex items-center gap-2">
-            <x-logo class="h-10 w-auto" />
-            <span class="hidden font-semibold sm:inline">Calauan Venue Finder</span>
+            <x-logo class="h-8 w-auto shrink-0" style="height:2rem;width:auto" />
+            <span class="hidden whitespace-nowrap font-semibold sm:inline">Calauan Venue Finder</span>
         </a>
 
         <div class="flex items-center gap-3 text-sm">

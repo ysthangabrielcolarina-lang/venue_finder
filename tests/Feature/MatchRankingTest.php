@@ -51,12 +51,13 @@ class MatchRankingTest extends TestCase
         $this->get(route('match', ['guests' => 80, 'budget' => 10000]))
             ->assertOk()
             ->assertSeeInOrder(['Cheap and snug', 'Over budget', 'Too small'])
-            ->assertSee('100% match')
-            ->assertSee('Why this score')
-            ->assertSee('Within your budget');
+            ->assertSee('Great match')
+            ->assertSee('Meets 2 of 2 needs')
+            ->assertSee('Within your budget')
+            ->assertSee('Over your budget');
     }
 
-    public function test_wanted_amenities_raise_the_score_of_venues_that_have_them(): void
+    public function test_wanted_amenities_are_checked_for_each_venue(): void
     {
         $parking = $this->amenity('Parking');
         $pool = $this->amenity('Swimming pool');
@@ -67,12 +68,12 @@ class MatchRankingTest extends TestCase
 
         $this->get(route('match', ['amenities' => [$parking->id, $pool->id]]))
             ->assertOk()
-            ->assertSeeInOrder(['Resort hall', '100% match', 'Plain hall', '0% match'])
+            ->assertSeeInOrder(['Resort hall', 'Great match', 'Plain hall', 'Poor match'])
             ->assertSee('Has 2 of 2 wanted amenities')
             ->assertSee('missing: Parking, Swimming pool');
     }
 
-    public function test_a_saved_travel_time_is_used_for_the_score(): void
+    public function test_a_saved_travel_time_is_used_for_the_arrival_time(): void
     {
         $venue = $this->venue(null, ['name' => 'Far hall']);
         $guestBarangay = \App\Models\Barangay::forceCreate(['name' => 'Guest barangay', 'latitude' => 14.2, 'longitude' => 121.4]);
@@ -80,8 +81,33 @@ class MatchRankingTest extends TestCase
 
         $this->get(route('match', ['barangays' => [$guestBarangay->id]]))
             ->assertOk()
-            ->assertSee('Guests travel about 20 min on average')
-            ->assertSee('Travel 25%');
+            ->assertSee('Average arrival: about 20 min')
+            ->assertSee('longest trip 20 min')
+            ->assertSee('Guest barangay 20 min');
+    }
+
+    public function test_a_shorter_trip_wins_a_tie_between_venues_that_meet_the_same_needs(): void
+    {
+        $slow = $this->venue(null, ['name' => 'Aaa slow hall']);
+        $fast = $this->venue(null, ['name' => 'Zzz fast hall']);
+        $guestBarangay = \App\Models\Barangay::forceCreate(['name' => 'Guest barangay', 'latitude' => 14.2, 'longitude' => 121.4]);
+        TravelTime::create(['barangay_id' => $guestBarangay->id, 'venue_id' => $slow->id, 'minutes' => 30]);
+        TravelTime::create(['barangay_id' => $guestBarangay->id, 'venue_id' => $fast->id, 'minutes' => 10]);
+
+        $this->get(route('match', ['guests' => 10, 'barangays' => [$guestBarangay->id]]))
+            ->assertOk()
+            ->assertSeeInOrder(['Zzz fast hall', 'Aaa slow hall']);
+    }
+
+    public function test_a_venue_that_is_too_small_is_labelled_and_goes_last(): void
+    {
+        $this->venue(null, ['name' => 'Tiny hall', 'capacity' => 10, 'base_price' => 1000]);
+        $this->venue(null, ['name' => 'Big hall', 'capacity' => 200, 'base_price' => 90000]);
+
+        $this->get(route('match', ['guests' => 100, 'budget' => 5000]))
+            ->assertOk()
+            ->assertSeeInOrder(['Big hall', 'Tiny hall'])
+            ->assertSee('Too small');
     }
 
     public function test_an_unknown_amenity_is_refused(): void

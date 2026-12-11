@@ -9,7 +9,7 @@ use App\Models\TravelTime;
 use App\Models\Venue;
 use App\Services\VenueMatcher;
 
-// "Find my best match": the customer lists what they need, and every venue gets a 0 to 100% score.
+// "Find my best match": the customer lists what they need, and venues are ranked by how many needs they meet.
 class MatchController extends Controller
 {
     public function __invoke(MatchRequest $request, VenueMatcher $matcher)

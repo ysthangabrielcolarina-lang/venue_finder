@@ -7,25 +7,24 @@ use App\Models\Venue;
 use Illuminate\Support\Collection;
 
 /**
- * Gives every venue a match score from 0 to 100 for what the customer asked for.
+ * Ranks venues by how many of the customer's needs they meet. No percentages.
  *
- * Four things can be scored. Each has a weight, and only the things the customer
- * filled in count (their weights are shared out again so the score stays out of 100):
+ * Up to three needs can be checked (only the ones the customer filled in count):
  *
- *   budget    30   inside the budget = 100. Each 1% over the budget takes off 2 points.
- *   capacity  25   cannot hold the guests = 0. Up to 1.5 times the guests = 100.
- *                  Bigger than that takes off 40 points for each extra "1 times the guests".
- *   amenities 25   the share of wanted amenities the venue has.
- *   travel    20   average minutes from the guests' barangays. 5 minutes or less = 100.
- *                  Each extra minute takes off 5 points (25 minutes or more = 0).
- *                  Calauan is small, so a stricter scale is needed to tell venues apart.
+ *   budget     met when the price is within the budget.
+ *   capacity   met when the venue holds all the guests.
+ *   amenities  met when the venue has at least 3 out of 4 of the wanted amenities.
  *
- * A venue that cannot hold the guests never scores above 40, whatever else it offers.
+ * The label comes from how many needs are met:
+ *   all = Great match, two thirds or more = Good match, one third or more = Fair match,
+ *   less = Poor match. A venue that cannot hold the guests is labelled "Too small"
+ *   and always goes last.
+ *
+ * Travel time is NOT a need. It is shown as its own analysis on every venue
+ * (average, longest, and the time from each barangay) and only breaks ties.
  */
 class VenueMatcher
 {
-    public const WEIGHTS = ['budget' => 30, 'capacity' => 25, 'amenities' => 25, 'travel' => 20];
-
     // Used only when no stored travel time exists for a barangay and venue.
     // Straight-line distance x 1.3 (roads bend) at an average of 30 km/h.
     private const ROAD_FACTOR = 1.3;
@@ -34,7 +33,8 @@ class VenueMatcher
 
     private const MINIMUM_MINUTES = 5;
 
-    private const TOO_SMALL_CAP = 40;
+    // The amenities need is met when the venue has at least this share of the wanted ones.
+    public const AMENITIES_MET_SHARE = 0.75;
 
     /**
      * @param  Collection<int, Venue>  $venues  with the barangay and amenities loaded
@@ -46,117 +46,131 @@ class VenueMatcher
     public function rank(Collection $venues, array $criteria, Collection $guestBarangays, Collection $storedMinutes): Collection
     {
         return $venues
-            ->map(fn (Venue $venue) => $this->score($venue, $criteria, $guestBarangays, $storedMinutes))
-            // Best score first. When scores tie, the names go in A to Z order.
-            ->sort(fn (array $a, array $b) => $b['score'] <=> $a['score'] ?: strcmp($a['venue']->name, $b['venue']->name))
+            ->map(fn (Venue $venue) => $this->assess($venue, $criteria, $guestBarangays, $storedMinutes))
+            ->sort(fn (array $a, array $b) => [$a['tooSmall'], $b['met'], $b['amenityShare'], $a['minutes']['average'] ?? 0, $a['venue']->name]
+                <=> [$b['tooSmall'], $a['met'], $a['amenityShare'], $b['minutes']['average'] ?? 0, $b['venue']->name])
             ->values();
     }
 
-    public function score(Venue $venue, array $criteria, Collection $guestBarangays, Collection $storedMinutes): array
+    /**
+     * @return array{venue: Venue, checks: array, met: int, asked: int, label: ?string, tooSmall: bool, amenityShare: float, minutes: ?array}
+     */
+    public function assess(Venue $venue, array $criteria, Collection $guestBarangays, Collection $storedMinutes): array
     {
-        $parts = [];
+        $checks = [];
 
         if ($criteria['budget'] !== null) {
-            $parts['budget'] = $this->budgetPart((float) $venue->base_price, (float) $criteria['budget']);
+            $checks['budget'] = $this->budgetCheck((float) $venue->base_price, (float) $criteria['budget']);
         }
 
         if ($criteria['guests'] !== null) {
-            $parts['capacity'] = $this->capacityPart((int) $venue->capacity, (int) $criteria['guests']);
+            $checks['capacity'] = $this->capacityCheck((int) $venue->capacity, (int) $criteria['guests']);
         }
 
+        $amenityShare = 0.0;
         if ($criteria['amenities']->isNotEmpty()) {
-            $parts['amenities'] = $this->amenitiesPart($venue, $criteria['amenities']);
+            $checks['amenities'] = $this->amenitiesCheck($venue, $criteria['amenities']);
+            $amenityShare = $checks['amenities']['share'];
         }
 
-        $minutes = null;
-        if ($guestBarangays->isNotEmpty()) {
-            $minutes = $this->minutesFor($venue, $guestBarangays, $storedMinutes);
-            $parts['travel'] = $this->travelPart($minutes);
-        }
+        $minutes = $guestBarangays->isNotEmpty()
+            ? $this->minutesFor($venue, $guestBarangays, $storedMinutes)
+            : null;
 
-        $total = 0;
-        $weights = 0;
-        foreach ($parts as $key => $part) {
-            $total += $part['score'] * self::WEIGHTS[$key];
-            $weights += self::WEIGHTS[$key];
-        }
-
-        $score = $weights > 0 ? (int) round($total / $weights) : 0;
-
+        $met = collect($checks)->where('met', true)->count();
+        $asked = count($checks);
         $tooSmall = $criteria['guests'] !== null && $venue->capacity < $criteria['guests'];
-        if ($tooSmall) {
-            $score = min($score, self::TOO_SMALL_CAP);
-        }
 
         return [
             'venue' => $venue,
-            'score' => $score,
-            'parts' => $parts,
+            'checks' => $checks,
+            'met' => $met,
+            'asked' => $asked,
+            'label' => $this->label($met, $asked, $tooSmall),
+            'tooSmall' => $tooSmall,
+            'amenityShare' => $amenityShare,
             'minutes' => $minutes,
-            'why' => $this->why($parts, $tooSmall),
         ];
     }
 
-    // Inside the budget = 100. Each 1% over takes off 2 points.
-    private function budgetPart(float $price, float $budget): array
+    private function label(int $met, int $asked, bool $tooSmall): ?string
+    {
+        if ($tooSmall) {
+            return 'Too small';
+        }
+
+        if ($asked === 0) {
+            return null;
+        }
+
+        $share = $met / $asked;
+
+        return match (true) {
+            $share >= 1 => 'Great match',
+            $share >= 0.66 => 'Good match',
+            $share >= 0.33 => 'Fair match',
+            default => 'Poor match',
+        };
+    }
+
+    // Met when the price is within the budget.
+    private function budgetCheck(float $price, float $budget): array
     {
         if ($price <= $budget) {
-            return ['score' => 100, 'text' => 'Within your budget (₱'.number_format($price).' of ₱'.number_format($budget).')'];
+            return ['met' => true, 'text' => 'Within your budget (₱'.number_format($price).' of ₱'.number_format($budget).')'];
         }
 
-        $overPercent = $budget > 0 ? ($price - $budget) / $budget * 100 : 100;
-        $score = (int) max(0, round(100 - $overPercent * 2));
-
-        return ['score' => $score, 'text' => number_format($overPercent).'% over your budget (₱'.number_format($price).')'];
+        return ['met' => false, 'text' => 'Over your budget (₱'.number_format($price).' is more than ₱'.number_format($budget).')'];
     }
 
-    private function capacityPart(int $capacity, int $guests): array
+    // Met when the venue holds all the guests.
+    private function capacityCheck(int $capacity, int $guests): array
     {
         if ($capacity < $guests) {
-            return ['score' => 0, 'text' => 'Too small: holds '.number_format($capacity).' guests, you need '.number_format($guests)];
+            return ['met' => false, 'text' => 'Too small: holds '.number_format($capacity).' guests, you need '.number_format($guests)];
         }
 
-        $ratio = $capacity / $guests;
-
-        if ($ratio <= 1.5) {
-            return ['score' => 100, 'text' => 'Holds '.number_format($capacity).' guests, a good fit for '.number_format($guests)];
-        }
-
-        $score = (int) max(0, round(100 - ($ratio - 1.5) * 40));
-
-        return ['score' => $score, 'text' => 'Holds '.number_format($capacity).' guests, much bigger than the '.number_format($guests).' you need'];
+        return ['met' => true, 'text' => 'Holds '.number_format($capacity).' guests, enough for '.number_format($guests)];
     }
 
-    private function amenitiesPart(Venue $venue, Collection $wanted): array
+    // Met when the venue has at least 3 out of 4 of the wanted amenities.
+    private function amenitiesCheck(Venue $venue, Collection $wanted): array
     {
         $have = $venue->amenities->pluck('id');
         $missing = $wanted->reject(fn ($amenity) => $have->contains($amenity->id));
         $matched = $wanted->count() - $missing->count();
-        $score = (int) round($matched / $wanted->count() * 100);
+        $share = $matched / $wanted->count();
 
         $text = 'Has '.$matched.' of '.$wanted->count().' wanted '.($wanted->count() === 1 ? 'amenity' : 'amenities');
         if ($missing->isNotEmpty()) {
             $text .= ' (missing: '.$missing->pluck('name')->implode(', ').')';
         }
 
-        return ['score' => $score, 'text' => $text];
+        return ['met' => $share >= self::AMENITIES_MET_SHARE, 'text' => $text, 'share' => $share];
     }
 
     /**
      * Minutes from each guest barangay to the venue.
      * A time saved in the travel_times table wins. If there is none, it is estimated.
      *
-     * @return array{average: int, longest: int}
+     * @return array{average: int, longest: int, each: array<int, array{name: string, minutes: int}>}
      */
     private function minutesFor(Venue $venue, Collection $guestBarangays, Collection $storedMinutes): array
     {
-        $times = $guestBarangays->map(function (Barangay $from) use ($venue, $storedMinutes) {
+        $each = $guestBarangays->map(function (Barangay $from) use ($venue, $storedMinutes) {
             $stored = $storedMinutes->get($from->id.'-'.$venue->id);
 
-            return $stored !== null ? (int) $stored : $this->estimateMinutes($from, $venue->barangay);
-        });
+            return [
+                'name' => $from->name,
+                'minutes' => $stored !== null ? (int) $stored : $this->estimateMinutes($from, $venue->barangay),
+            ];
+        })->values();
 
-        return ['average' => (int) round($times->avg()), 'longest' => (int) $times->max()];
+        return [
+            'average' => (int) round($each->avg('minutes')),
+            'longest' => (int) $each->max('minutes'),
+            'each' => $each->all(),
+        ];
     }
 
     public function estimateMinutes(Barangay $from, Barangay $to): int
@@ -180,30 +194,5 @@ class VenueMatcher
         $a = sin($dLat / 2) ** 2 + cos(deg2rad($lat1)) * cos(deg2rad($lat2)) * sin($dLon / 2) ** 2;
 
         return $radius * 2 * atan2(sqrt($a), sqrt(1 - $a));
-    }
-
-    private function travelPart(array $minutes): array
-    {
-        $score = (int) max(0, min(100, round(100 - ($minutes['average'] - 5) * 5)));
-
-        return [
-            'score' => $score,
-            'text' => 'Guests travel about '.$minutes['average'].' min on average (longest '.$minutes['longest'].' min)',
-        ];
-    }
-
-    // One short sentence that explains the score, in the same order every time.
-    private function why(array $parts, bool $tooSmall): string
-    {
-        $text = collect(['budget', 'capacity', 'amenities', 'travel'])
-            ->filter(fn ($key) => isset($parts[$key]))
-            ->map(fn ($key) => $parts[$key]['text'])
-            ->implode('. ');
-
-        if ($text === '') {
-            return '';
-        }
-
-        return $text.'.'.($tooSmall ? ' The score is capped at '.self::TOO_SMALL_CAP.' because it cannot hold your guests.' : '');
     }
 }

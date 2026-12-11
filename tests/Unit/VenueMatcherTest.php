@@ -10,7 +10,7 @@ use Illuminate\Support\Collection;
 use Tests\TestCase;
 
 /**
- * The scoring rules of the match ranking. No database is used:
+ * The "needs met" rules of the match ranking. No database is used:
  * the venues and barangays are built in memory.
  */
 class VenueMatcherTest extends TestCase
@@ -48,77 +48,68 @@ class VenueMatcherTest extends TestCase
 
     private function score(Venue $venue, array $criteria, ?Collection $barangays = null, ?Collection $stored = null): array
     {
-        return (new VenueMatcher())->score($venue, $criteria, $barangays ?? collect(), $stored ?? collect());
+        return (new VenueMatcher())->assess($venue, $criteria, $barangays ?? collect(), $stored ?? collect());
     }
 
-    public function test_a_venue_inside_the_budget_scores_100_for_budget(): void
+    public function test_a_venue_within_the_budget_meets_the_budget_need(): void
     {
-        $result = $this->score($this->venue(1, 'A', 100, 15000), $this->criteria(null, 20000));
+        $result = $this->score($this->venue(1, 'A', 100, 20000), $this->criteria(null, 20000));
 
-        $this->assertSame(100, $result['parts']['budget']['score']);
-        $this->assertSame(100, $result['score']);
+        $this->assertTrue($result['checks']['budget']['met']);
+        $this->assertSame('Great match', $result['label']);
+        $this->assertStringContainsString('Within your budget', $result['checks']['budget']['text']);
     }
 
-    public function test_each_percent_over_the_budget_takes_off_two_points(): void
+    public function test_a_venue_even_one_peso_over_the_budget_does_not_meet_it(): void
     {
-        $tenOver = $this->score($this->venue(1, 'A', 100, 11000), $this->criteria(null, 10000));
-        $farOver = $this->score($this->venue(2, 'B', 100, 30000), $this->criteria(null, 10000));
+        $result = $this->score($this->venue(1, 'A', 100, 10001), $this->criteria(null, 10000));
 
-        $this->assertSame(80, $tenOver['parts']['budget']['score']);
-        $this->assertSame(0, $farOver['parts']['budget']['score']);
-        $this->assertStringContainsString('10% over your budget', $tenOver['why']);
+        $this->assertFalse($result['checks']['budget']['met']);
+        $this->assertSame('Poor match', $result['label']);
+        $this->assertStringContainsString('Over your budget', $result['checks']['budget']['text']);
     }
 
-    public function test_capacity_up_to_one_and_a_half_times_the_guests_is_a_full_fit(): void
+    public function test_a_venue_that_holds_all_the_guests_meets_the_capacity_need(): void
     {
-        $result = $this->score($this->venue(1, 'A', 120, 1), $this->criteria(100));
+        $exact = $this->score($this->venue(1, 'A', 100, 1), $this->criteria(100));
+        $muchBigger = $this->score($this->venue(2, 'B', 400, 1), $this->criteria(100));
 
-        $this->assertSame(100, $result['parts']['capacity']['score']);
+        $this->assertTrue($exact['checks']['capacity']['met']);
+        $this->assertTrue($muchBigger['checks']['capacity']['met']);
     }
 
-    public function test_a_venue_much_bigger_than_needed_scores_lower(): void
+    public function test_a_venue_that_cannot_hold_the_guests_is_labelled_too_small(): void
     {
-        // 200 guests in a hall for 400: ratio 2, so 100 - (2 - 1.5) x 40 = 80.
-        $result = $this->score($this->venue(1, 'A', 400, 1), $this->criteria(200));
+        $result = $this->score($this->venue(1, 'Small hall', 50, 5000), $this->criteria(100, 20000));
 
-        $this->assertSame(80, $result['parts']['capacity']['score']);
+        $this->assertFalse($result['checks']['capacity']['met']);
+        $this->assertTrue($result['tooSmall']);
+        $this->assertSame('Too small', $result['label']);
+        $this->assertStringContainsString('Too small: holds 50 guests, you need 100', $result['checks']['capacity']['text']);
     }
 
-    public function test_a_venue_that_cannot_hold_the_guests_is_capped_at_40(): void
+    public function test_the_amenities_need_is_met_with_three_out_of_four_wanted(): void
     {
-        $amenity = $this->amenity(1, 'Parking');
-        $venue = $this->venue(1, 'Small hall', 50, 5000, null, [$amenity]);
+        $a = [$this->amenity(1, 'Parking'), $this->amenity(2, 'Pool'), $this->amenity(3, 'Videoke'), $this->amenity(4, 'WiFi')];
 
-        $result = $this->score($venue, $this->criteria(100, 20000, [$amenity]));
+        $three = $this->score($this->venue(1, 'A', 100, 1, null, [$a[0], $a[1], $a[2]]), $this->criteria(null, null, $a));
+        $two = $this->score($this->venue(2, 'B', 100, 1, null, [$a[0], $a[1]]), $this->criteria(null, null, $a));
 
-        $this->assertSame(0, $result['parts']['capacity']['score']);
-        $this->assertLessThanOrEqual(40, $result['score']);
-        $this->assertStringContainsString('cannot hold your guests', $result['why']);
+        $this->assertTrue($three['checks']['amenities']['met']);
+        $this->assertFalse($two['checks']['amenities']['met']);
+        $this->assertStringContainsString('Has 2 of 4 wanted amenities (missing: Videoke, WiFi)', $two['checks']['amenities']['text']);
     }
 
-    public function test_amenities_score_is_the_share_of_wanted_amenities_the_venue_has(): void
-    {
-        $parking = $this->amenity(1, 'Parking');
-        $pool = $this->amenity(2, 'Swimming pool');
-        $videoke = $this->amenity(3, 'Videoke');
-        $venue = $this->venue(1, 'A', 100, 1, null, [$parking, $pool]);
-
-        $result = $this->score($venue, $this->criteria(null, null, [$parking, $pool, $videoke]));
-
-        $this->assertSame(67, $result['parts']['amenities']['score']);
-        $this->assertStringContainsString('Has 2 of 3 wanted amenities (missing: Videoke)', $result['why']);
-    }
-
-    public function test_a_venue_in_the_guests_own_barangay_scores_full_for_travel(): void
+    public function test_a_venue_in_the_guests_own_barangay_takes_five_minutes(): void
     {
         $home = $this->barangay(1);
         $result = $this->score($this->venue(1, 'A', 100, 1, $home), $this->criteria(), collect([$home]));
 
         $this->assertSame(5, $result['minutes']['average']);
-        $this->assertSame(100, $result['parts']['travel']['score']);
+        $this->assertSame(5, $result['minutes']['longest']);
     }
 
-    public function test_a_farther_venue_scores_lower_for_travel(): void
+    public function test_a_farther_venue_takes_longer_to_reach(): void
     {
         $guests = $this->barangay(1, 14.15, 121.32);
         $near = $this->venue(1, 'Near', 100, 1, $this->barangay(2, 14.16, 121.33));
@@ -127,40 +118,71 @@ class VenueMatcherTest extends TestCase
         $nearResult = $this->score($near, $this->criteria(), collect([$guests]));
         $farResult = $this->score($far, $this->criteria(), collect([$guests]));
 
-        $this->assertGreaterThan($farResult['minutes']['average'], 100);
-        $this->assertGreaterThan($farResult['parts']['travel']['score'], $nearResult['parts']['travel']['score']);
         $this->assertGreaterThan($nearResult['minutes']['average'], $farResult['minutes']['average']);
     }
 
-    public function test_a_saved_travel_time_is_used_instead_of_the_estimate(): void
+    public function test_a_saved_travel_time_is_used_and_each_barangay_is_listed(): void
     {
-        $guests = $this->barangay(1, 14.15, 121.32);
+        $dayap = $this->barangay(1, 14.15, 121.32);
+        $mabacan = $this->barangay(2, 14.10, 121.31);
         $venue = $this->venue(7, 'Far hall', 100, 1, $this->barangay(3, 14.30, 121.50));
 
-        $result = $this->score($venue, $this->criteria(), collect([$guests]), collect(['1-7' => 20]));
+        $result = $this->score($venue, $this->criteria(), collect([$dayap, $mabacan]), collect(['1-7' => 20, '2-7' => 10]));
 
-        $this->assertSame(20, $result['minutes']['average']);
-        $this->assertSame(25, $result['parts']['travel']['score']);
+        $this->assertSame(15, $result['minutes']['average']);
+        $this->assertSame(20, $result['minutes']['longest']);
+        $this->assertSame(
+            [['name' => 'Barangay 1', 'minutes' => 20], ['name' => 'Barangay 2', 'minutes' => 10]],
+            $result['minutes']['each']
+        );
     }
 
-    public function test_only_the_filled_in_boxes_count_towards_the_score(): void
+    public function test_travel_time_is_not_a_need(): void
     {
-        // Only guests are given, so the score is exactly the capacity score.
+        $guests = $this->barangay(1, 14.15, 121.32);
+        $far = $this->venue(1, 'Far', 100, 5000, $this->barangay(3, 14.30, 121.50));
+
+        $result = $this->score($far, $this->criteria(null, 10000), collect([$guests]));
+
+        $this->assertSame(['budget'], array_keys($result['checks']));
+        $this->assertSame('Great match', $result['label']);
+        $this->assertGreaterThan(30, $result['minutes']['average']);
+    }
+
+    public function test_only_the_filled_in_boxes_are_checked(): void
+    {
         $result = $this->score($this->venue(1, 'A', 400, 99999), $this->criteria(200));
 
-        $this->assertSame(['capacity'], array_keys($result['parts']));
-        $this->assertSame(80, $result['score']);
+        $this->assertSame(['capacity'], array_keys($result['checks']));
+        $this->assertSame(1, $result['asked']);
+        $this->assertSame(1, $result['met']);
     }
 
-    public function test_the_weights_are_shared_out_again_when_boxes_are_missing(): void
+    public function test_the_label_follows_how_many_needs_are_met(): void
     {
-        // Budget 100 (weight 30) and capacity 80 (weight 25): (100 x 30 + 80 x 25) / 55 = 91.
-        $result = $this->score($this->venue(1, 'A', 400, 5000), $this->criteria(200, 10000));
+        $wanted = $this->amenity(1, 'Parking');
+        $criteria = $this->criteria(100, 10000, [$wanted]);
 
-        $this->assertSame(91, $result['score']);
+        $all = $this->score($this->venue(1, 'A', 100, 5000, null, [$wanted]), $criteria);
+        $two = $this->score($this->venue(2, 'B', 100, 5000), $criteria);
+        $one = $this->score($this->venue(3, 'C', 100, 50000), $criteria);
+        $none = $this->score($this->venue(4, 'D', 100, 50000), $this->criteria(null, 10000));
+
+        $this->assertSame([3, 'Great match'], [$all['met'], $all['label']]);
+        $this->assertSame([2, 'Good match'], [$two['met'], $two['label']]);
+        $this->assertSame([1, 'Fair match'], [$one['met'], $one['label']]);
+        $this->assertSame([0, 'Poor match'], [$none['met'], $none['label']]);
     }
 
-    public function test_venues_are_sorted_best_first_and_ties_go_by_name(): void
+    public function test_no_needs_means_no_label(): void
+    {
+        $result = $this->score($this->venue(1, 'A', 100, 1), $this->criteria(), collect([$this->barangay(1)]));
+
+        $this->assertSame(0, $result['asked']);
+        $this->assertNull($result['label']);
+    }
+
+    public function test_more_needs_met_comes_first_and_too_small_venues_go_last(): void
     {
         $venues = collect([
             $this->venue(1, 'Zeta hall', 100, 5000),
@@ -172,17 +194,23 @@ class VenueMatcherTest extends TestCase
         $ranked = (new VenueMatcher())->rank($venues, $this->criteria(100, 10000), collect(), collect());
 
         $this->assertSame(['Alpha hall', 'Zeta hall', 'Pricey hall', 'Too small'], $ranked->pluck('venue.name')->all());
-        $this->assertSame([100, 100], $ranked->take(2)->pluck('score')->all());
     }
 
-    public function test_the_why_line_follows_a_fixed_order(): void
+    public function test_a_tie_goes_to_more_amenities_then_shorter_travel_then_name(): void
     {
         $parking = $this->amenity(1, 'Parking');
-        $venue = $this->venue(1, 'A', 100, 5000, null, [$parking]);
+        $pool = $this->amenity(2, 'Pool');
+        $guests = $this->barangay(1, 14.15, 121.32);
 
-        $why = $this->score($venue, $this->criteria(80, 10000, [$parking]))['why'];
+        $venues = collect([
+            $this->venue(1, 'Far with pool', 100, 1, $this->barangay(2, 14.30, 121.50), [$parking, $pool]),
+            $this->venue(2, 'Near no pool', 100, 1, $this->barangay(3, 14.16, 121.33), [$parking]),
+            $this->venue(3, 'Far no pool', 100, 1, $this->barangay(4, 14.30, 121.50), [$parking]),
+        ]);
 
-        $this->assertLessThan(strpos($why, 'Holds'), strpos($why, 'Within your budget'));
-        $this->assertLessThan(strpos($why, 'Has 1 of 1'), strpos($why, 'Holds'));
+        $ranked = (new VenueMatcher())->rank($venues, $this->criteria(null, null, [$parking, $pool]), collect([$guests]), collect());
+
+        // Same needs met: more amenities first, then the shorter trip.
+        $this->assertSame(['Far with pool', 'Near no pool', 'Far no pool'], $ranked->pluck('venue.name')->all());
     }
-}   
+}
