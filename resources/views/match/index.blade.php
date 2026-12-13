@@ -134,15 +134,9 @@
                                 @endif
 
                                 @if ($result['minutes'])
-                                    {{-- Group travel time analysis --}}
+                                    {{-- Group travel time analysis: only the average arrival is shown. --}}
                                     <div class="mt-3 rounded-lg bg-indigo-50 p-3 text-sm text-indigo-900">
-                                        <p><span class="font-semibold">Average arrival: about {{ $result['minutes']['average'] }} min</span>
-                                            <span class="text-indigo-700">(longest trip {{ $result['minutes']['longest'] }} min)</span></p>
-                                        <p class="mt-1 text-xs text-indigo-700">
-                                            @foreach ($result['minutes']['each'] as $trip)
-                                                {{ $trip['name'] }} {{ $trip['minutes'] }} min @unless ($loop->last) &middot; @endunless
-                                            @endforeach
-                                        </p>
+                                        <p class="font-semibold">Average arrival: about {{ $result['minutes']['average'] }} min</p>
                                     </div>
                                 @endif
 

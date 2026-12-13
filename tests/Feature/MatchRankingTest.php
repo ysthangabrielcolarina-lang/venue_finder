@@ -82,8 +82,7 @@ class MatchRankingTest extends TestCase
         $this->get(route('match', ['barangays' => [$guestBarangay->id]]))
             ->assertOk()
             ->assertSee('Average arrival: about 20 min')
-            ->assertSee('longest trip 20 min')
-            ->assertSee('Guest barangay 20 min');
+            ->assertDontSee('longest trip');
     }
 
     public function test_a_shorter_trip_wins_a_tie_between_venues_that_meet_the_same_needs(): void
