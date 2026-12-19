@@ -13,7 +13,7 @@ class UserSeeder extends Seeder
         // The 'hashed' cast in User.php hashes the password automatically.
         User::forceCreate([
             'name' => 'Admin',
-            'email' => 'admin@example.com',
+            'email' => 'admin@test.com',
             'password' => 'password',
             'role' => 'admin',
             'is_approved' => true,
@@ -21,7 +21,7 @@ class UserSeeder extends Seeder
 
         User::forceCreate([
             'name' => 'Sample Owner',
-            'email' => 'owner@example.com',
+            'email' => 'owner@test.com',
             'password' => 'password',
             'role' => 'owner',
             'is_approved' => true,
@@ -29,7 +29,7 @@ class UserSeeder extends Seeder
 
         User::forceCreate([
             'name' => 'Second Owner',
-            'email' => 'owner2@example.com',
+            'email' => 'owner2@test.com',
             'password' => 'password',
             'role' => 'owner',
             'is_approved' => true,
@@ -37,7 +37,23 @@ class UserSeeder extends Seeder
 
         User::forceCreate([
             'name' => 'Sample Customer',
-            'email' => 'customer@example.com',
+            'email' => 'yg@test.com',
+            'password' => 'password',
+            'role' => 'customer',
+            'is_approved' => true,
+        ]);
+
+        User::forceCreate([
+            'name' => 'Jim',
+            'email' => 'jim@test.com',
+            'password' => 'password',
+            'role' => 'customer',
+            'is_approved' => true,
+        ]);
+
+        User::forceCreate([
+            'name' => 'Kel',
+            'email' => 'kel@test.com',
             'password' => 'password',
             'role' => 'customer',
             'is_approved' => true,

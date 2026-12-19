@@ -13,14 +13,14 @@
 
         <div>
             <label for="name" class="block text-sm font-medium text-gray-700">Venue name</label>
-            <input id="name" name="name" type="text" value="{{ old('name') }}" required
+            <input id="name" name="name" type="text" value="{{ old('name') }}" placeholder="For example, Sunrise Function Hall" required
                 class="mt-1 w-full rounded-lg border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
             @error('name') <p class="mt-1 text-sm text-red-600">{{ $message }}</p> @enderror
         </div>
 
         <div>
             <label for="address" class="block text-sm font-medium text-gray-700">Address</label>
-            <input id="address" name="address" type="text" value="{{ old('address') }}" required
+            <input id="address" name="address" type="text" value="{{ old('address') }}" placeholder="For example, 123 Rizal Street, Dayap, Calauan" required
                 class="mt-1 w-full rounded-lg border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
             @error('address') <p class="mt-1 text-sm text-red-600">{{ $message }}</p> @enderror
         </div>
@@ -40,21 +40,21 @@
         <div class="grid gap-5 sm:grid-cols-3">
             <div>
                 <label for="capacity" class="block text-sm font-medium text-gray-700">Capacity (guests)</label>
-                <input id="capacity" name="capacity" type="number" min="1" value="{{ old('capacity') }}" required
+                <input id="capacity" name="capacity" type="number" min="1" value="{{ old('capacity') }}" placeholder="For example, 150" required
                     class="mt-1 w-full rounded-lg border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
                 @error('capacity') <p class="mt-1 text-sm text-red-600">{{ $message }}</p> @enderror
             </div>
 
             <div>
                 <label for="base_price" class="block text-sm font-medium text-gray-700">Base price (₱)</label>
-                <input id="base_price" name="base_price" type="number" min="0" step="0.01" value="{{ old('base_price') }}" required
+                <input id="base_price" name="base_price" type="number" min="0" step="0.01" value="{{ old('base_price') }}" placeholder="For example, 20000" required
                     class="mt-1 w-full rounded-lg border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
                 @error('base_price') <p class="mt-1 text-sm text-red-600">{{ $message }}</p> @enderror
             </div>
 
             <div>
                 <label for="down_payment" class="block text-sm font-medium text-gray-700">Down payment (₱)</label>
-                <input id="down_payment" name="down_payment" type="number" min="0" step="0.01" value="{{ old('down_payment') }}" required
+                <input id="down_payment" name="down_payment" type="number" min="0" step="0.01" value="{{ old('down_payment') }}" placeholder="For example, 5000" required
                     class="mt-1 w-full rounded-lg border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
                 @error('down_payment') <p class="mt-1 text-sm text-red-600">{{ $message }}</p> @enderror
             </div>
@@ -62,7 +62,7 @@
 
         <div>
             <label for="gcash_number" class="block text-sm font-medium text-gray-700">GCash number</label>
-            <input id="gcash_number" name="gcash_number" type="text" value="{{ old('gcash_number') }}" required
+            <input id="gcash_number" name="gcash_number" type="text" value="{{ old('gcash_number') }}" placeholder="09XXXXXXXXX" required
                 class="mt-1 w-full rounded-lg border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
             @error('gcash_number') <p class="mt-1 text-sm text-red-600">{{ $message }}</p> @enderror
         </div>

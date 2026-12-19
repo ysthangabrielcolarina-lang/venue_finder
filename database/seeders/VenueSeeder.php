@@ -21,7 +21,7 @@ class VenueSeeder extends Seeder
                 'base_price' => 15000, 'down_payment' => 5000,
                 'gcash_number' => '09000000001',
                 'amenities' => ['Parking', 'Videoke', 'Restrooms'],
-                'owner' => 'owner@example.com',
+                'owner' => 'owner@test.com',
             ],
             [
                 'barangay' => 'Lamot 1', 'name' => 'Sample Venue B',
@@ -29,7 +29,7 @@ class VenueSeeder extends Seeder
                 'base_price' => 8000, 'down_payment' => 0,
                 'gcash_number' => null,
                 'amenities' => ['Tables and chairs', 'Restrooms'],
-                'owner' => 'owner2@example.com',
+                'owner' => 'owner2@test.com',
             ],
             [
                 'barangay' => 'Mabacan', 'name' => 'Sample Venue C',
@@ -37,7 +37,7 @@ class VenueSeeder extends Seeder
                 'base_price' => 30000, 'down_payment' => 10000,
                 'gcash_number' => '09000000002',
                 'amenities' => ['Air conditioning', 'Parking', 'Sound system', 'Kitchen'],
-                'owner' => 'owner2@example.com',
+                'owner' => 'owner2@test.com',
             ],
         ];
 
