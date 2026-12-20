@@ -1,4 +1,4 @@
-<?php
+<?php // collects what the customer entered
 
 namespace App\Http\Controllers;
 
@@ -27,15 +27,14 @@ class MatchController extends Controller
         ];
         $guestBarangays = $barangays->whereIn('id', $data['barangays'] ?? [])->values();
 
-        $searched = $criteria['guests'] !== null
+        $searched = $criteria['guests'] !== null //Check if a user fill the criteria
             || $criteria['budget'] !== null
             || $criteria['amenities']->isNotEmpty()
             || $guestBarangays->isNotEmpty();
 
         $results = collect();
 
-        if ($searched) {
-            // An owner only sees their own venues, the same rule as the venue list.
+        if ($searched) { // How many owners each venue has
             $venues = Venue::with(['barangay', 'amenities'])
                 ->withCount('owners')
                 ->when($user?->role === 'owner', function ($query) use ($user) {
@@ -43,7 +42,7 @@ class MatchController extends Controller
                 })
                 ->get();
 
-            // Travel times saved in the table are used first. Anything missing is estimated.
+            // Saved travel times and then ranks the venues
             $stored = TravelTime::whereIn('barangay_id', $guestBarangays->pluck('id'))
                 ->whereIn('venue_id', $venues->pluck('id'))
                 ->get()

@@ -15,7 +15,7 @@ class VenueController extends Controller
     {
         $user = $request->user();
 
-        $filters = [
+        $filters = [ // Reads the search and filter values
             'q' => $request->string('q')->trim()->toString(),
             'barangay' => $request->string('barangay')->toString(),
             'guests' => $request->string('guests')->toString(),
@@ -60,7 +60,7 @@ class VenueController extends Controller
     {
         $user = $request->user();
 
-        // An owner cannot open another owner's venue by typing its address.
+        // Shows ne venue's page
         if ($user?->role === 'owner' && ! $venue->owners()->where('users.id', $user->id)->exists()) {
             abort(403, 'You can only view your own venues.');
         }
@@ -70,7 +70,7 @@ class VenueController extends Controller
         return view('venues.show', compact('venue'));
     }
 
-    public function create()
+    public function create() // Add venue form
     {
         Gate::authorize('create', Venue::class);
 
@@ -80,14 +80,13 @@ class VenueController extends Controller
         ]);
     }
 
-    public function store(VenueRequest $request)
+    public function store(VenueRequest $request) // Saves a new venue
     {
         Gate::authorize('create', Venue::class);
 
         $data = $request->validated();
 
         // $fillable on the model is the second layer of protection:
-        // is_verified can never be set from this form.
         $venue = Venue::create(collect($data)->except('amenities')->all());
         $venue->amenities()->sync($data['amenities'] ?? []);
 
@@ -109,7 +108,7 @@ class VenueController extends Controller
         ]);
     }
 
-    public function update(VenueRequest $request, Venue $venue)
+    public function update(VenueRequest $request, Venue $venue) // Save changes in Edit venue
     {
         Gate::authorize('update', $venue);
 

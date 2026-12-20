@@ -31,13 +31,12 @@ class ReservationController extends Controller
             $base->whereIn('venue_id', $user->venues()->pluck('venues.id'));
         }
 
-        // How many reservations there are for each status (used by the filter tabs).
+        // How many reservations for each status 
         $counts = (clone $base)
             ->selectRaw('status, count(*) as total')
             ->groupBy('status')
             ->pluck('total', 'status');
 
-        // Optional filter from the address, for example ?status=pending. Unknown values are ignored.
         $status = $request->string('status')->toString();
         if (! in_array($status, ['pending', 'confirmed', 'rejected', 'cancelled', 'expired'], true)) {
             $status = '';
@@ -67,20 +66,20 @@ class ReservationController extends Controller
         ]);
     }
 
-    public function create(Venue $venue)
+    public function create(Venue $venue) // Page where a customer starts a reservation
     {
         $this->ensureReservable($venue);
 
         return view('reservations.create', compact('venue'));
     }
 
-    public function store(StoreReservationRequest $request, Venue $venue)
+    public function store(StoreReservationRequest $request, Venue $venue) // Saves the reservation
     {
         $this->ensureReservable($venue);
         Reservation::expireStale();
 
-        $data = $request->validated();
-        $reservation = null;
+        $data = $request->validated(); // Fields that passed validation
+        $reservation = null; // Empty holder
 
         try {
             DB::transaction(function () use ($request, $venue, $data, &$reservation) {
@@ -107,14 +106,14 @@ class ReservationController extends Controller
                 $reservation->expires_at = now()->addDay();
 
                 if ($request->hasFile('receipt')) {
-                    // Stored on the private disk: not reachable by a public URL.
+                    // Stores the recipt
                     $reservation->receipt_path = $request->file('receipt')->store('receipts');
                 }
 
                 $reservation->save();
             });
         } catch (QueryException $e) {
-            // The database trigger is the last line of defense.
+            // The database rejects the reservation
             if (str_contains($e->getMessage(), 'Venue already booked')) {
                 throw ValidationException::withMessages([
                     'start_date' => 'Those dates are already booked or on hold. Please pick other dates.',
@@ -128,7 +127,7 @@ class ReservationController extends Controller
             ->with('status', 'Request sent. The dates are held for 24 hours while the owner reviews it.');
     }
 
-    public function show(Reservation $reservation)
+    public function show(Reservation $reservation) // Shows one reservation's detail page
     {
         Gate::authorize('view', $reservation);
         Reservation::expireStale();

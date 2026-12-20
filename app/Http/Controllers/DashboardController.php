@@ -16,13 +16,13 @@ class DashboardController extends Controller
         $user = $request->user();
         $data = ['user' => $user, 'stats' => [], 'myVenues' => collect()];
 
-        if ($user->role === 'customer') {
+        if ($user->role === 'customer') { //Counts reservation they made
             $data['stats'] = [
                 'pending' => Reservation::where('user_id', $user->id)->where('status', 'pending')->count(),
                 'confirmed' => Reservation::where('user_id', $user->id)->where('status', 'confirmed')->count(),
                 'total' => Reservation::where('user_id', $user->id)->count(),
             ];
-        } elseif ($user->role === 'owner') {
+        } elseif ($user->role === 'owner') { //Counts the venues of the owner
             $venueIds = $user->venues()->pluck('venues.id');
 
             $data['stats'] = [

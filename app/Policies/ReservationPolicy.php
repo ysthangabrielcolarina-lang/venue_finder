@@ -7,7 +7,7 @@ use App\Models\User;
 
 class ReservationPolicy
 {
-    // The customer who made it, the venue's owners, and admins.
+    // Can only view their own reservation
     public function view(User $user, Reservation $reservation): bool
     {
         return $user->role === 'admin'

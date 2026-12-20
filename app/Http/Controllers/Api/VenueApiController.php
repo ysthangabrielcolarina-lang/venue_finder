@@ -1,4 +1,4 @@
-<?php
+<?php // read-only JSON API
 
 namespace App\Http\Controllers\Api;
 

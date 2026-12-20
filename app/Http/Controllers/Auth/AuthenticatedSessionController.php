@@ -1,4 +1,4 @@
-<?php
+<?php // Handles login and logout
 
 namespace App\Http\Controllers\Auth;
 

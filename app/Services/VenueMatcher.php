@@ -25,8 +25,7 @@ use Illuminate\Support\Collection;
  */
 class VenueMatcher
 {
-    // Used only when no stored travel time exists for a barangay and venue.
-    // Straight-line distance x 1.3 (roads bend) at an average of 30 km/h.
+
     private const ROAD_FACTOR = 1.3;
 
     private const AVERAGE_KMH = 30;
@@ -43,7 +42,7 @@ class VenueMatcher
      * @param  Collection<string, int>  $storedMinutes  "barangayId-venueId" => minutes, from the travel_times table
      * @return Collection<int, array>
      */
-    public function rank(Collection $venues, array $criteria, Collection $guestBarangays, Collection $storedMinutes): Collection
+    public function rank(Collection $venues, array $criteria, Collection $guestBarangays, Collection $storedMinutes): Collection //Rank
     {
         return $venues
             ->map(fn (Venue $venue) => $this->assess($venue, $criteria, $guestBarangays, $storedMinutes))
@@ -93,7 +92,7 @@ class VenueMatcher
         ];
     }
 
-    private function label(int $met, int $asked, bool $tooSmall): ?string
+    private function label(int $met, int $asked, bool $tooSmall): ?string //Best Match
     {
         if ($tooSmall) {
             return 'Too small';
